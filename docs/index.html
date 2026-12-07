@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>台股觀察站</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -179,7 +181,14 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .cmd{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .cmd code{flex:1 1 220px;padding:10px 12px;background:var(--bg);border:1px solid var(--rule);border-radius:6px;font:14px ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 </style>
+<style>
+.futstrip{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;width:100%;margin:0 0 14px;padding:9px 14px;border:1px solid var(--rule);border-radius:8px;background:var(--card);cursor:pointer;text-align:left;font-size:14px;min-height:44px}
+.futstrip[hidden]{display:none}
+.futstrip .num{font:600 15px Inter,"Noto Sans TC",sans-serif}
+.futstrip .go{margin-left:auto;color:var(--teal)}
+</style>
 <div class="rep" id="rep">
+  <button class="futstrip" id="futStrip" type="button" hidden aria-label="查看台指期"></button>
   <div class="nodata" id="nodata"></div>
   <div class="head">
     <div><h2 id="cName">—</h2><div class="sub" id="cSub"></div></div>
@@ -323,8 +332,29 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .vnote{font-size:13px;color:var(--mut);margin:6px 0 0}
 @media(max-width:600px){.idx{grid-template-columns:repeat(2,minmax(0,1fr))}.ic .p{font-size:19px}}
 </style>
+<style>
+.fut{border:1px solid var(--rule);border-radius:10px;padding:14px 16px 10px;margin-bottom:18px;background:var(--bg)}
+.fhead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.fhead .n{font-size:17px;font-weight:700}
+.fbadge{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:10px;margin-left:6px;background:var(--soft);color:var(--teal);vertical-align:2px}
+.fbadge.night{background:#26324f;color:#e8ecf7}.fbadge.closed{background:var(--card);color:var(--mut)}
+.fut .p{font-size:clamp(28px,4vw,36px);line-height:1.15}
+.fut .chg{font:600 17px Inter,"Noto Sans TC",sans-serif;margin-left:8px}
+.fstats{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:14px;margin:6px 0 4px}
+.fstats b{font-weight:500;color:var(--mut);margin-right:4px}
+.ffig{position:relative;height:170px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.ffig>svg{position:absolute;inset:0;width:100%;height:100%;outline:none;cursor:crosshair}
+</style>
 <section class="view" id="vGlobal" hidden aria-label="全球股市">
   <div class="vhead"><span class="mut" id="gTime"></span><button class="btn" id="gRefresh" type="button">重新整理</button></div>
+  <section class="fut" id="futBox" aria-label="台指期">
+    <div class="fhead"><span class="n">台指期（近月）<span class="fbadge" id="futBadge"></span></span><span class="mut" id="futTime" style="font-size:13px"></span></div>
+    <div><span class="num p" id="futPx">—</span><span class="chg num" id="futChg"></span></div>
+    <div class="fstats" id="futStats"></div>
+    <div class="cinfo" id="futInfo" aria-live="polite"></div>
+    <div class="ffig"><svg id="futChart" role="img" aria-label="台指期分鐘走勢，可點擊查看"></svg><div class="cmsg" id="futMsg" hidden></div></div>
+    <p class="vnote">夜盤 15:00～隔日 05:00、日盤 08:45～13:45。夜盤可作為隔天開盤的參考，但不等於隔天的漲跌。</p>
+  </section>
   <div class="idx" id="idxGrid"></div>
   <div class="sec2">
     <h3>市場新聞</h3>
@@ -953,7 +983,7 @@ async function loadGNews(){
   try{const d=await getNews(q);if(VIEW==='global'&&GTABS.find(t=>t[0]===gTab)[1]===q)$('gNews').innerHTML=feedHTML(d)}
   catch(e){$('gNews').innerHTML=`<li class="empty">${esc(e.message)}</li>`}
 }
-function loadGlobal(force){loadIndices(force);loadGNews()}
+function loadGlobal(force){loadIndices(force);loadGNews();loadFutures(force)}
 $('gTabs').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b)return;gTab=b.dataset.g;store.set('tw_gtab',gTab);
   document.querySelectorAll('#gTabs .chip').forEach(x=>x.setAttribute('aria-pressed',x===b));loadGNews()});
 $('gRefresh').addEventListener('click',()=>{Object.keys(NC).forEach(k=>delete NC[k]);loadGlobal(true)});
@@ -1204,13 +1234,13 @@ $('cpRows').addEventListener('click',async e=>{
   const a=e.target.closest('[data-add]');if(a&&!a.disabled){a.disabled=true;a.textContent='加入中…';await addCode(a.dataset.add);renderConceptDetail(false);return}
   const o=e.target.closest('[data-open]');if(o){const code=o.dataset.open;if(!DATA.stocks.some(s=>s.code===code))await addCode(code);cur=code;showView('watch');renderStock()}});
 
-const GLOSS=[{"c":"基本面","t":"本益比","e":"P/E","d":"股價 ÷ 每股盈餘（通常用近四季 EPS）。可以想成「用現在的價格買，要幾年的獲利才回本」。成長快的公司本益比通常較高，要和同產業、自己過去的水準比較才有意義；虧損公司沒有本益比。","w":"個股頁上方指標"},{"c":"基本面","t":"每股盈餘","e":"EPS","d":"稅後淨利 ÷ 流通在外股數，代表每一股替股東賺了多少錢，是計算本益比的基礎。","w":""},{"c":"基本面","t":"殖利率","e":"Dividend Yield","d":"近一年現金股利 ÷ 股價。殖利率高不一定好：可能是股價大跌造成，或去年的股利今年未必能維持，要搭配獲利穩定度一起看。","w":"個股頁上方指標"},{"c":"基本面","t":"股價淨值比","e":"P/B","d":"股價 ÷ 每股淨值。常用在金融、景氣循環產業；低於 1 代表股價低於帳面淨值，但也可能反映獲利能力差。","w":"個股頁上方指標"},{"c":"基本面","t":"每股淨值","e":"Book Value per Share","d":"公司淨值（資產減負債）÷ 股數，也就是帳面上每一股分到的價值。","w":""},{"c":"基本面","t":"股東權益報酬率","e":"ROE","d":"稅後淨利 ÷ 股東權益，衡量公司用股東的錢賺錢的效率。長期穩定在高水準的公司通常有競爭優勢，但也要注意是否靠高負債撐出來。","w":""},{"c":"基本面","t":"毛利率","e":"Gross Margin","d":"（營收 − 營業成本）÷ 營收，反映產品的定價能力與成本控制。毛利率持續上升常代表產品組合變好或議價能力提升。","w":""},{"c":"基本面","t":"營業利益率／淨利率","e":"Operating / Net Margin","d":"營業利益率是本業賺錢的能力；淨利率再扣掉業外收支與稅，是最後真正留下的獲利比例。","w":""},{"c":"基本面","t":"月營收","e":"Monthly Revenue","d":"台灣上市櫃公司每月 10 日前要公布上個月的營收，是最即時的基本面數據，常被用來提前推估季度獲利。","w":"個股頁 → 月營收"},{"c":"基本面","t":"年增率","e":"YoY","d":"和去年同一個月比較的成長幅度，能排除季節性（例如農曆年、旺季）的影響，是看營收最常用的指標。","w":"月營收圖的紅色線"},{"c":"基本面","t":"月增率","e":"MoM","d":"和上個月比較的變化。容易受工作天數、出貨時間影響，單月波動大，通常要搭配年增率看。","w":"月營收圖點擊查看"},{"c":"基本面","t":"現金股利／股票股利","e":"Cash / Stock Dividend","d":"現金股利是直接發錢；股票股利是配發新股（配股），會讓股數增加、每股價值被稀釋。","w":""},{"c":"技術面","t":"K 線","e":"Candlestick","d":"用一根「蠟燭」表示一段時間的開盤、最高、最低、收盤價。台股慣例：收盤高於開盤是紅 K（上漲），低於開盤是綠 K（下跌）；上下的細線叫影線，代表盤中曾到過的高低點。","w":"走勢圖 → K 線"},{"c":"技術面","t":"移動平均線","e":"MA","d":"過去 N 天收盤價的平均連成的線。台股常用 MA5（週線）、MA20（月線）、MA60（季線）。股價在均線之上通常視為偏多，均線也常被當作支撐或壓力參考。","w":"K 線圖的 MA5／MA20／MA60"},{"c":"技術面","t":"黃金交叉／死亡交叉","e":"Golden / Death Cross","d":"短天期均線由下往上穿過長天期均線叫黃金交叉，常被視為轉強訊號；反過來向下穿過叫死亡交叉。訊號常有落後與假突破，不宜單獨使用。","w":""},{"c":"技術面","t":"成交量","e":"Volume","d":"一段時間內成交的股數（App 以「張」顯示）。價漲量增通常代表買盤積極；價格創高但量縮，可能代表追價意願不足。","w":"走勢圖下方長條"},{"c":"技術面","t":"均價","e":"Average Price","d":"當天到目前為止所有成交的平均價格（以成交量加權）。股價在均價之上，代表今天多數買進的人是賺錢的，常被當作當日強弱參考。","w":"當日走勢的橘色虛線"},{"c":"技術面","t":"平盤（昨收）","e":"Previous Close","d":"前一個交易日的收盤價，是計算今天漲跌的基準。","w":"當日走勢的灰色虛線"},{"c":"技術面","t":"支撐與壓力","e":"Support / Resistance","d":"支撐是股價跌到某個區間容易有買盤進場的位置；壓力是漲到某區間容易出現賣壓的位置，常出現在前波高低點、均線或大量成交的價位。","w":""},{"c":"技術面","t":"跳空缺口","e":"Gap","d":"今天的價格區間完全沒有和昨天重疊，在 K 線圖上留下空白。向上跳空代表強勢，但缺口有時會被回補。","w":""},{"c":"技術面","t":"日 K／週 K","e":"Daily / Weekly K","d":"一根 K 線代表一天叫日 K，代表一週叫週 K。看長期趨勢用週 K，雜訊比較少。","w":"五年走勢使用週 K"},{"c":"籌碼面","t":"三大法人","e":"Institutional Investors","d":"外資、投信、自營商的合稱。證交所每天盤後公布他們對每檔股票的買賣超，是觀察大資金動向最常用的資料。","w":"個股頁 → 籌碼 → 三大法人"},{"c":"籌碼面","t":"外資","e":"Foreign Investors","d":"外國機構投資人，資金規模最大，對權值股影響明顯。App 中的外資包含外資自營商。","w":"籌碼 → 三大法人"},{"c":"籌碼面","t":"投信","e":"Investment Trust","d":"國內基金公司（含 ETF）。投信偏好中小型成長股，連續買超常被市場關注；季底常有「作帳」行情的說法。","w":"籌碼 → 三大法人"},{"c":"籌碼面","t":"自營商","e":"Dealers","d":"證券商用自己的資金買賣，分為「自行買賣」與發行權證後的「避險」部位，進出通常較短線。","w":"籌碼 → 三大法人"},{"c":"籌碼面","t":"買超／賣超","e":"Net Buy / Net Sell","d":"買進股數多於賣出叫買超，反之叫賣超。單日數字容易有雜訊，連續多日的累計方向比較有參考價值。","w":"三大法人的 5 日、20 日累計"},{"c":"籌碼面","t":"融資","e":"Margin Purchase","d":"投資人向券商借錢買股票。融資餘額大增常被解讀為散戶看多、籌碼變亂；股價大跌時融資戶可能被追繳而加速賣壓。","w":"籌碼 → 融資融券"},{"c":"籌碼面","t":"融券","e":"Short Sale","d":"向券商借股票先賣出（放空），之後再買回還券，看空時使用。","w":"籌碼 → 融資融券"},{"c":"籌碼面","t":"券資比","e":"Short / Margin Ratio","d":"融券餘額 ÷ 融資餘額。比例高代表放空的人多，若股價上漲，空方被迫回補可能推升股價（軋空）。","w":"籌碼 → 融資融券"},{"c":"籌碼面","t":"軋空","e":"Short Squeeze","d":"股價上漲讓放空者虧損，被迫買回股票回補，買盤又推高股價的連鎖現象。","w":""},{"c":"籌碼面","t":"集保股權分散表","e":"TDCC Shareholding Distribution","d":"集保結算所每週公布每檔股票依持股張數分級的人數與比例，可以看出大戶與散戶的持股變化。","w":"籌碼 → 大戶持股"},{"c":"籌碼面","t":"千張大戶","e":"Major Holders","d":"持股 1,000 張以上的股東。千張大戶持股比例上升，常被解讀為籌碼集中、大資金在收集。","w":"籌碼 → 大戶持股"},{"c":"籌碼面","t":"散戶","e":"Retail Investors","d":"一般個人投資人。App 以持股 10 張以下的比例當作散戶指標；散戶比例下降、大戶比例上升，常被視為籌碼轉向集中。","w":"籌碼 → 大戶持股"},{"c":"籌碼面","t":"主力","e":"Major Players","d":"市場對能影響股價的大額資金的泛稱，可能是法人、大戶或特定券商分點，並沒有官方定義。","w":""},{"c":"交易制度","t":"張與股","e":"Lot / Share","d":"台股 1 張 = 1,000 股。報價是每一股的價格，買一張要乘以 1,000。","w":"成交量以「張」顯示"},{"c":"交易制度","t":"零股","e":"Odd Lot","d":"不足 1 張（1～999 股）的交易，盤中與盤後都可以交易，適合小額投資高價股。","w":""},{"c":"交易制度","t":"交易時間","e":"Trading Hours","d":"一般交易時間是平日 09:00～13:30；13:30 收盤後另有 14:00～14:30 的盤後定價交易，以當天收盤價成交。","w":"App 盤中每 20 秒更新"},{"c":"交易制度","t":"漲跌停","e":"Price Limit","d":"台股單日漲跌幅限制為前一日收盤價的 10%，漲到上限叫漲停、跌到下限叫跌停。","w":""},{"c":"交易制度","t":"T+2 交割","e":"Settlement","d":"成交日後第 2 個營業日才完成款券交割，買進的人要在交割日前把錢存進交割帳戶，否則會違約交割。","w":""},{"c":"交易制度","t":"當沖","e":"Day Trading","d":"同一天內買進又賣出同一檔股票，只結算價差。需要符合券商資格並簽署相關文件，現股當沖的證交稅有優惠稅率（依法令期限調整），風險也較高。","w":""},{"c":"交易制度","t":"除權息","e":"Ex-Dividend / Ex-Rights","d":"發放股利時，股價會在除權息日扣掉股利的價值。除息後股價漲回除息前的價格叫「填息」，跌下去沒漲回叫「貼息」。","w":""},{"c":"交易制度","t":"注意股／處置股","e":"Attention / Disposition Stocks","d":"交易量或價格異常時，證交所會公告為注意股；情況持續會列為處置股，限制撮合頻率或要求預收款券，以降低過度投機。","w":""},{"c":"交易制度","t":"限價單／市價單","e":"Limit / Market Order","d":"限價單指定價格，只在該價格或更好的價格成交；市價單不指定價格、以當下可成交的價格立即成交，速度快但成交價可能不如預期。","w":""},{"c":"市場與指數","t":"加權指數","e":"TAIEX","d":"台灣證券交易所發行量加權股價指數，以上市股票市值加權計算，大市值的權值股（如台積電）影響最大。","w":"全球股市 → 台股加權"},{"c":"市場與指數","t":"上市／上櫃／興櫃","e":"TWSE / TPEx / Emerging","d":"上市股票在證交所交易；上櫃股票在櫃買中心交易，多為中小型公司；興櫃是上市櫃前的預備市場，沒有漲跌幅限制、流動性較低。","w":""},{"c":"市場與指數","t":"ETF","e":"Exchange-Traded Fund","d":"在交易所像股票一樣買賣的基金，通常追蹤某個指數或主題，例如市值型、高股息型、主題型 ETF。代號多為 00 開頭。","w":""},{"c":"市場與指數","t":"權值股","e":"Heavyweights","d":"市值大、在指數中占比高的股票，漲跌會明顯影響大盤指數。","w":""},{"c":"市場與指數","t":"市值","e":"Market Cap","d":"股價 × 發行股數，代表市場給這家公司的總價值。","w":""},{"c":"市場與指數","t":"費城半導體指數","e":"SOX","d":"美國費城交易所的半導體類股指數，涵蓋晶片設計、製造與設備公司，和台灣電子股連動性高。","w":"全球股市 → 費城半導體"},{"c":"市場與指數","t":"道瓊／那斯達克／S&P 500","e":"Dow / Nasdaq / S&P 500","d":"美股三大指數：道瓊工業是 30 檔大型藍籌股；那斯達克以科技股為主；S&P 500 涵蓋 500 家大型企業，最常被當作美股大盤代表。","w":"全球股市"},{"c":"市場與指數","t":"概念股","e":"Thematic Stocks","d":"因為同一個產業趨勢或題材而被歸在一起的股票，例如 AI 伺服器、CoWoS。分類沒有官方標準，題材熱度也會變化。","w":"選單 → 概念股"}];
+const GLOSS=[{"c":"基本面","t":"本益比","e":"P/E","d":"股價 ÷ 每股盈餘（通常用近四季 EPS）。可以想成「用現在的價格買，要幾年的獲利才回本」。成長快的公司本益比通常較高，要和同產業、自己過去的水準比較才有意義；虧損公司沒有本益比。","w":"個股頁上方指標"},{"c":"基本面","t":"每股盈餘","e":"EPS","d":"稅後淨利 ÷ 流通在外股數，代表每一股替股東賺了多少錢，是計算本益比的基礎。","w":""},{"c":"基本面","t":"殖利率","e":"Dividend Yield","d":"近一年現金股利 ÷ 股價。殖利率高不一定好：可能是股價大跌造成，或去年的股利今年未必能維持，要搭配獲利穩定度一起看。","w":"個股頁上方指標"},{"c":"基本面","t":"股價淨值比","e":"P/B","d":"股價 ÷ 每股淨值。常用在金融、景氣循環產業；低於 1 代表股價低於帳面淨值，但也可能反映獲利能力差。","w":"個股頁上方指標"},{"c":"基本面","t":"每股淨值","e":"Book Value per Share","d":"公司淨值（資產減負債）÷ 股數，也就是帳面上每一股分到的價值。","w":""},{"c":"基本面","t":"股東權益報酬率","e":"ROE","d":"稅後淨利 ÷ 股東權益，衡量公司用股東的錢賺錢的效率。長期穩定在高水準的公司通常有競爭優勢，但也要注意是否靠高負債撐出來。","w":""},{"c":"基本面","t":"毛利率","e":"Gross Margin","d":"（營收 − 營業成本）÷ 營收，反映產品的定價能力與成本控制。毛利率持續上升常代表產品組合變好或議價能力提升。","w":""},{"c":"基本面","t":"營業利益率／淨利率","e":"Operating / Net Margin","d":"營業利益率是本業賺錢的能力；淨利率再扣掉業外收支與稅，是最後真正留下的獲利比例。","w":""},{"c":"基本面","t":"月營收","e":"Monthly Revenue","d":"台灣上市櫃公司每月 10 日前要公布上個月的營收，是最即時的基本面數據，常被用來提前推估季度獲利。","w":"個股頁 → 月營收"},{"c":"基本面","t":"年增率","e":"YoY","d":"和去年同一個月比較的成長幅度，能排除季節性（例如農曆年、旺季）的影響，是看營收最常用的指標。","w":"月營收圖的紅色線"},{"c":"基本面","t":"月增率","e":"MoM","d":"和上個月比較的變化。容易受工作天數、出貨時間影響，單月波動大，通常要搭配年增率看。","w":"月營收圖點擊查看"},{"c":"基本面","t":"現金股利／股票股利","e":"Cash / Stock Dividend","d":"現金股利是直接發錢；股票股利是配發新股（配股），會讓股數增加、每股價值被稀釋。","w":""},{"c":"技術面","t":"K 線","e":"Candlestick","d":"用一根「蠟燭」表示一段時間的開盤、最高、最低、收盤價。台股慣例：收盤高於開盤是紅 K（上漲），低於開盤是綠 K（下跌）；上下的細線叫影線，代表盤中曾到過的高低點。","w":"走勢圖 → K 線"},{"c":"技術面","t":"移動平均線","e":"MA","d":"過去 N 天收盤價的平均連成的線。台股常用 MA5（週線）、MA20（月線）、MA60（季線）。股價在均線之上通常視為偏多，均線也常被當作支撐或壓力參考。","w":"K 線圖的 MA5／MA20／MA60"},{"c":"技術面","t":"黃金交叉／死亡交叉","e":"Golden / Death Cross","d":"短天期均線由下往上穿過長天期均線叫黃金交叉，常被視為轉強訊號；反過來向下穿過叫死亡交叉。訊號常有落後與假突破，不宜單獨使用。","w":""},{"c":"技術面","t":"成交量","e":"Volume","d":"一段時間內成交的股數（App 以「張」顯示）。價漲量增通常代表買盤積極；價格創高但量縮，可能代表追價意願不足。","w":"走勢圖下方長條"},{"c":"技術面","t":"均價","e":"Average Price","d":"當天到目前為止所有成交的平均價格（以成交量加權）。股價在均價之上，代表今天多數買進的人是賺錢的，常被當作當日強弱參考。","w":"當日走勢的橘色虛線"},{"c":"技術面","t":"平盤（昨收）","e":"Previous Close","d":"前一個交易日的收盤價，是計算今天漲跌的基準。","w":"當日走勢的灰色虛線"},{"c":"技術面","t":"支撐與壓力","e":"Support / Resistance","d":"支撐是股價跌到某個區間容易有買盤進場的位置；壓力是漲到某區間容易出現賣壓的位置，常出現在前波高低點、均線或大量成交的價位。","w":""},{"c":"技術面","t":"跳空缺口","e":"Gap","d":"今天的價格區間完全沒有和昨天重疊，在 K 線圖上留下空白。向上跳空代表強勢，但缺口有時會被回補。","w":""},{"c":"技術面","t":"日 K／週 K","e":"Daily / Weekly K","d":"一根 K 線代表一天叫日 K，代表一週叫週 K。看長期趨勢用週 K，雜訊比較少。","w":"五年走勢使用週 K"},{"c":"籌碼面","t":"三大法人","e":"Institutional Investors","d":"外資、投信、自營商的合稱。證交所每天盤後公布他們對每檔股票的買賣超，是觀察大資金動向最常用的資料。","w":"個股頁 → 籌碼 → 三大法人"},{"c":"籌碼面","t":"外資","e":"Foreign Investors","d":"外國機構投資人，資金規模最大，對權值股影響明顯。App 中的外資包含外資自營商。","w":"籌碼 → 三大法人"},{"c":"籌碼面","t":"投信","e":"Investment Trust","d":"國內基金公司（含 ETF）。投信偏好中小型成長股，連續買超常被市場關注；季底常有「作帳」行情的說法。","w":"籌碼 → 三大法人"},{"c":"籌碼面","t":"自營商","e":"Dealers","d":"證券商用自己的資金買賣，分為「自行買賣」與發行權證後的「避險」部位，進出通常較短線。","w":"籌碼 → 三大法人"},{"c":"籌碼面","t":"買超／賣超","e":"Net Buy / Net Sell","d":"買進股數多於賣出叫買超，反之叫賣超。單日數字容易有雜訊，連續多日的累計方向比較有參考價值。","w":"三大法人的 5 日、20 日累計"},{"c":"籌碼面","t":"融資","e":"Margin Purchase","d":"投資人向券商借錢買股票。融資餘額大增常被解讀為散戶看多、籌碼變亂；股價大跌時融資戶可能被追繳而加速賣壓。","w":"籌碼 → 融資融券"},{"c":"籌碼面","t":"融券","e":"Short Sale","d":"向券商借股票先賣出（放空），之後再買回還券，看空時使用。","w":"籌碼 → 融資融券"},{"c":"籌碼面","t":"券資比","e":"Short / Margin Ratio","d":"融券餘額 ÷ 融資餘額。比例高代表放空的人多，若股價上漲，空方被迫回補可能推升股價（軋空）。","w":"籌碼 → 融資融券"},{"c":"籌碼面","t":"軋空","e":"Short Squeeze","d":"股價上漲讓放空者虧損，被迫買回股票回補，買盤又推高股價的連鎖現象。","w":""},{"c":"籌碼面","t":"集保股權分散表","e":"TDCC Shareholding Distribution","d":"集保結算所每週公布每檔股票依持股張數分級的人數與比例，可以看出大戶與散戶的持股變化。","w":"籌碼 → 大戶持股"},{"c":"籌碼面","t":"千張大戶","e":"Major Holders","d":"持股 1,000 張以上的股東。千張大戶持股比例上升，常被解讀為籌碼集中、大資金在收集。","w":"籌碼 → 大戶持股"},{"c":"籌碼面","t":"散戶","e":"Retail Investors","d":"一般個人投資人。App 以持股 10 張以下的比例當作散戶指標；散戶比例下降、大戶比例上升，常被視為籌碼轉向集中。","w":"籌碼 → 大戶持股"},{"c":"籌碼面","t":"主力","e":"Major Players","d":"市場對能影響股價的大額資金的泛稱，可能是法人、大戶或特定券商分點，並沒有官方定義。","w":""},{"c":"交易制度","t":"張與股","e":"Lot / Share","d":"台股 1 張 = 1,000 股。報價是每一股的價格，買一張要乘以 1,000。","w":"成交量以「張」顯示"},{"c":"交易制度","t":"零股","e":"Odd Lot","d":"不足 1 張（1～999 股）的交易，盤中與盤後都可以交易，適合小額投資高價股。","w":""},{"c":"交易制度","t":"交易時間","e":"Trading Hours","d":"一般交易時間是平日 09:00～13:30；13:30 收盤後另有 14:00～14:30 的盤後定價交易，以當天收盤價成交。","w":"App 盤中每 20 秒更新"},{"c":"交易制度","t":"漲跌停","e":"Price Limit","d":"台股單日漲跌幅限制為前一日收盤價的 10%，漲到上限叫漲停、跌到下限叫跌停。","w":""},{"c":"交易制度","t":"T+2 交割","e":"Settlement","d":"成交日後第 2 個營業日才完成款券交割，買進的人要在交割日前把錢存進交割帳戶，否則會違約交割。","w":""},{"c":"交易制度","t":"當沖","e":"Day Trading","d":"同一天內買進又賣出同一檔股票，只結算價差。需要符合券商資格並簽署相關文件，現股當沖的證交稅有優惠稅率（依法令期限調整），風險也較高。","w":""},{"c":"交易制度","t":"除權息","e":"Ex-Dividend / Ex-Rights","d":"發放股利時，股價會在除權息日扣掉股利的價值。除息後股價漲回除息前的價格叫「填息」，跌下去沒漲回叫「貼息」。","w":""},{"c":"交易制度","t":"注意股／處置股","e":"Attention / Disposition Stocks","d":"交易量或價格異常時，證交所會公告為注意股；情況持續會列為處置股，限制撮合頻率或要求預收款券，以降低過度投機。","w":""},{"c":"交易制度","t":"限價單／市價單","e":"Limit / Market Order","d":"限價單指定價格，只在該價格或更好的價格成交；市價單不指定價格、以當下可成交的價格立即成交，速度快但成交價可能不如預期。","w":""},{"c":"市場與指數","t":"加權指數","e":"TAIEX","d":"台灣證券交易所發行量加權股價指數，以上市股票市值加權計算，大市值的權值股（如台積電）影響最大。","w":"全球股市 → 台股加權"},{"c":"市場與指數","t":"上市／上櫃／興櫃","e":"TWSE / TPEx / Emerging","d":"上市股票在證交所交易；上櫃股票在櫃買中心交易，多為中小型公司；興櫃是上市櫃前的預備市場，沒有漲跌幅限制、流動性較低。","w":""},{"c":"市場與指數","t":"ETF","e":"Exchange-Traded Fund","d":"在交易所像股票一樣買賣的基金，通常追蹤某個指數或主題，例如市值型、高股息型、主題型 ETF。代號多為 00 開頭。","w":""},{"c":"市場與指數","t":"權值股","e":"Heavyweights","d":"市值大、在指數中占比高的股票，漲跌會明顯影響大盤指數。","w":""},{"c":"市場與指數","t":"市值","e":"Market Cap","d":"股價 × 發行股數，代表市場給這家公司的總價值。","w":""},{"c":"市場與指數","t":"費城半導體指數","e":"SOX","d":"美國費城交易所的半導體類股指數，涵蓋晶片設計、製造與設備公司，和台灣電子股連動性高。","w":"全球股市 → 費城半導體"},{"c":"市場與指數","t":"道瓊／那斯達克／S&P 500","e":"Dow / Nasdaq / S&P 500","d":"美股三大指數：道瓊工業是 30 檔大型藍籌股；那斯達克以科技股為主；S&P 500 涵蓋 500 家大型企業，最常被當作美股大盤代表。","w":"全球股市"},{"c":"市場與指數","t":"概念股","e":"Thematic Stocks","d":"因為同一個產業趨勢或題材而被歸在一起的股票，例如 AI 伺服器、CoWoS。分類沒有官方標準，題材熱度也會變化。","w":"選單 → 概念股"},{"c":"市場與指數","t":"台指期","e":"TAIEX Futures (TX)","d":"以加權指數為標的的期貨，近月合約的價格常被當作預測大盤方向的指標。期貨價格高於現貨叫正價差，低於現貨叫逆價差。","w":"全球股市 → 台指期"},{"c":"交易制度","t":"夜盤","e":"After-Hours Session","d":"期交所的盤後交易時段，台指期是下午 15:00 到隔天清晨 05:00，涵蓋歐美股市交易時間，常被用來觀察國際消息對台股的影響。夜盤成交歸屬於下一個交易日；到期月份契約在最後交易日沒有夜盤。","w":"全球股市 → 台指期；自選股頁頂端提示列"}];
 
 /* ---------- 名詞解釋 ---------- */
 const GCATS=['全部','基本面','技術面','籌碼面','交易制度','市場與指數'];
 let glCat=store.get('tw_glcat')||'全部';if(!GCATS.includes(glCat))glCat='全部';
 $('glTabs').innerHTML=GCATS.map(c=>`<button class="chip" type="button" data-gc="${c}" aria-pressed="${c===glCat}">${c}</button>`).join('');
-function hl(s,q){const t=esc(s);if(!q)return t;const k=esc(q).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');return t.replace(new RegExp(k,'gi'),m=>`<mark>${m}</mark>`)}
+function hl(s,q){if(!q)return esc(s);const k=q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');return String(s).split(new RegExp('('+k+')','gi')).map((p,i)=>i%2?`<mark>${esc(p)}</mark>`:esc(p)).join('')}
 function renderGloss(){
   const q=$('glQ').value.trim(),ql=q.toLowerCase();
   const L=GLOSS.filter(g=>(glCat==='全部'||g.c===glCat)&&(!q||(g.t+g.e+g.d+g.c).toLowerCase().includes(ql)));
@@ -1244,6 +1274,81 @@ async function webDefine(){
     getNews(q).then(n=>{if(tok===glTok)$('glNews').innerHTML=feedHTML(n.slice(0,4))}).catch(()=>{if(tok===glTok)$('glNews').innerHTML='<li class="empty">目前讀不到相關新聞</li>'});
   }catch(e){if(tok===glTok)box.innerHTML=`<h3>網路上的解釋</h3><p class="src">查詢失敗：${esc(e.message)}</p>`+links}
 }
+
+
+/* ---------- 台指期（日盤＋夜盤） ---------- */
+let FUT=null,futSel=null,FG=null;
+function futSession(){
+  const f=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Taipei',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date());
+  const g=t=>f.find(x=>x.type===t)?.value,wd=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(g('weekday')),hm=+g('hour')*60+ +g('minute');
+  if(wd>=1&&wd<=5&&hm>=525&&hm<825)return'day';
+  if((wd>=1&&wd<=5&&hm>=900)||(wd>=2&&wd<=6&&hm<300))return'night';
+  return'closed';
+}
+const tpHM=t=>new Date(t*1000).toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hour12:false});
+const tpMDHM=t=>new Date(t*1000).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
+function sampleFut(){
+  const r=rng(77),now=Math.floor(Date.now()/1000),tp=new Date(Date.now()+8*3600e3),d0=Date.UTC(tp.getUTCFullYear(),tp.getUTCMonth(),tp.getUTCDate())/1000-8*3600;
+  const s0=d0+15*3600,s1=s0+14*3600,ref=23050;let p=ref;const pts=[];
+  for(let t=s0;t<=Math.min(now,s1)&&pts.length<840;t+=60){p+= (r()-.48)*12;pts.push([t,Math.round(p),Math.round(5+r()*60)])}
+  if(!pts.length)for(let i=0;i<300;i++){p+=(r()-.48)*12;pts.push([s0-86400+i*60,Math.round(p),Math.round(5+r()*60)])}
+  const last=pts.at(-1)[1],cs=pts.map(x=>x[1]);
+  return{sample:true,name:'台指期',price:last,change:last-ref,pct:(last-ref)/ref*100,high:Math.max(...cs),low:Math.min(...cs),open:cs[0],ref,volume:pts.reduce((a,x)=>a+x[2],0),time:pts.at(-1)[0],chartSessions:[[pts[0][0]>=s0?s0:s0-86400,(pts[0][0]>=s0?s0:s0-86400)+14*3600]],points:pts};
+}
+async function loadFutures(force){
+  const src=apiSrc('futures');
+  if(!src){if(!CLOUD&&!LIVE){if(!FUT)FUT={at:Date.now(),d:sampleFut()}}else FUT={at:Date.now(),d:null,err:'台指期需要即時報價 Worker，請先完成設定'};renderFut();return}
+  if(force||!FUT||Date.now()-FUT.at>25e3){
+    try{const r=await fetch(src,{cache:'no-store'});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'讀取失敗（'+r.status+'）');FUT={at:Date.now(),d:j}}
+    catch(e){FUT={at:Date.now(),d:FUT&&FUT.d,err:e.message}}
+  }
+  renderFut();
+}
+function renderFut(){
+  const d=FUT&&FUT.d,ses=futSession(),lab={day:'日盤',night:'夜盤',closed:'休市'}[ses];
+  const strip=$('futStrip');
+  if(!d||d.price==null){strip.hidden=true;$('futPx').textContent='—';$('futChg').textContent='';$('futStats').innerHTML='';$('futInfo').innerHTML='';
+    $('futChart').innerHTML='';$('futMsg').textContent=(FUT&&FUT.err)||'載入台指期中…';$('futMsg').hidden=false;$('futBadge').textContent=lab;$('futBadge').className='fbadge '+ses;return}
+  const c=cls(d.change),chg=`${sgn(d.change)}${nf(d.change,0)}（${sgn(d.pct)}${nf(d.pct)}%）`;
+  strip.hidden=false;
+  strip.innerHTML=`<span>台指期 <span class="fbadge ${ses}">${lab}</span></span><span class="num ${c}">${nf(d.price,0)}</span><span class="num ${c}" style="font-size:14px">${esc(chg)}</span>`
+    +`<span class="mut" style="font-size:13px">${d.time?esc(tpHM(d.time)):''}${d.sample?'（範例）':''}</span><span class="go">走勢 ›</span>`;
+  $('futBadge').textContent=lab;$('futBadge').className='fbadge '+ses;
+  $('futPx').textContent=nf(d.price,0);$('futPx').className='num p '+c;$('futChg').textContent=chg;$('futChg').className='chg num '+c;
+  $('futTime').textContent=(d.time?'更新 '+tpMDHM(d.time):'')+(d.sample?'（範例）':'')+(FUT.err?'　更新失敗：'+FUT.err:'');
+  $('futStats').innerHTML=it2('開',nf(d.open,0))+it2('高',nf(d.high,0))+it2('低',nf(d.low,0))+it2('參考價',nf(d.ref,0))+it2('量',d.volume==null?'—':Math.round(d.volume).toLocaleString('zh-TW')+' 口');
+  $('futMsg').hidden=true;drawFut();
+}
+function drawFut(){
+  const svg=$('futChart'),d=FUT&&FUT.d,W=svg.clientWidth,H=svg.clientHeight;FG=null;if(!d||!W||!H)return;
+  const P=d.points||[];if(P.length<2){svg.innerHTML='';$('futMsg').textContent='目前沒有分時資料';$('futMsg').hidden=false;$('futInfo').innerHTML='';return}
+  const ss=(d.chartSessions||[]).find(s=>P[0][0]>=s[0]-60&&P[0][0]<=s[1])||[P[0][0],P.at(-1)[0]];
+  const m={l:4,r:58,t:10,b:22},iw=W-m.l-m.r,ih=H-m.t-m.b,span=Math.max(60,ss[1]-ss[0]);
+  const X=t=>m.l+Math.max(0,Math.min(1,(t-ss[0])/span))*iw;
+  let lo=Math.min(...P.map(p=>p[1]),d.ref??Infinity),hi=Math.max(...P.map(p=>p[1]),d.ref??-Infinity);const pad=(hi-lo)*.1||5;lo-=pad;hi+=pad;
+  const Y=v=>m.t+(hi-v)/(hi-lo)*ih,col=(P.at(-1)[1]>=(d.ref??P[0][1]))?'var(--up)':'var(--dn)';
+  let g='';const {out:ticks}=niceTicks(lo,hi,3);
+  ticks.forEach(t=>{g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--rule)"/><text x="${W-m.r+6}" y="${Y(t)+4}" font-size="11" fill="var(--mut)">${nf(t,0)}</text>`});
+  if(d.ref!=null)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(d.ref)}" y2="${Y(d.ref)}" stroke="var(--mut)" stroke-dasharray="4 4"/>`;
+  [0,.5,1].forEach((f,j)=>{const t=ss[0]+span*f;g+=`<text x="${m.l+f*iw}" y="${H-6}" font-size="11" fill="var(--mut)" text-anchor="${j===0?'start':j===2?'end':'middle'}">${esc(tpHM(t))}</text>`});
+  const line=P.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join('');
+  g+=`<path d="${line}L${X(P.at(-1)[0]).toFixed(1)} ${m.t+ih}L${X(P[0][0]).toFixed(1)} ${m.t+ih}Z" fill="${col}" opacity=".08"/><path d="${line}" fill="none" stroke="${col}" stroke-width="1.6"/><g id="fxh"></g>`;
+  svg.innerHTML=g;FG={X,Y,m,W,H,P,xh:svg.querySelector('#fxh')};setFutSel(futSel??P.length-1);
+}
+function setFutSel(i,user){
+  if(!FG)return;const P=FG.P,d=FUT.d;i=Math.max(0,Math.min(P.length-1,i));if(user)futSel=i===P.length-1?null:i;
+  const p=P[i],x=FG.X(p[0]),y=FG.Y(p[1]),ch=d.ref!=null?p[1]-d.ref:null;
+  FG.xh.innerHTML=`<line x1="${x}" x2="${x}" y1="${FG.m.t}" y2="${FG.H-FG.m.b}" stroke="var(--ink)" stroke-dasharray="3 3" opacity=".5"/><circle cx="${x}" cy="${y}" r="3.5" fill="var(--bg)" stroke="var(--ink)" stroke-width="2"/>`;
+  $('futInfo').innerHTML=it2('時間',tpHM(p[0]))+it2('價',nf(p[1],0),cls(ch))+it2('漲跌',ch==null?'—':sgn(ch)+nf(ch,0),cls(ch))+it2('量',Math.round(p[2]).toLocaleString('zh-TW')+' 口');
+}
+function futPick(e){if(!FG)return;const r=$('futChart').getBoundingClientRect(),x=e.clientX-r.left;let bi=0,bd=1e9;
+  FG.P.forEach((p,i)=>{const dd=Math.abs(FG.X(p[0])-x);if(dd<bd){bd=dd;bi=i}});setFutSel(bi,true)}
+$('futChart').addEventListener('pointerdown',futPick);
+$('futChart').addEventListener('pointermove',e=>{if(e.pointerType==='mouse'||e.buttons)futPick(e)});
+$('futChart').addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&FG){futSel=null;setFutSel(FG.P.length-1)}});
+const roFut=new ResizeObserver(drawFut);roFut.observe($('futChart'));
+$('futStrip').addEventListener('click',()=>showView('global'));
+setInterval(()=>{if(document.visibilityState==='visible'&&(VIEW==='watch'||VIEW==='global')&&futSession()!=='closed')loadFutures()},30e3);
 
 /* ---------- 營收圖 ---------- */
 const svg=$('revChart');
@@ -1347,7 +1452,7 @@ $('refreshBtn').addEventListener('click',async()=>{const b=$('refreshBtn');b.dis
   try{LIVE?await reloadLive():await loadCloud();await pollQuotes();hint(qErr?'資料已更新，即時報價失敗':'已更新')}catch(e){hint('更新失敗：'+e.message,true)}
   finally{b.disabled=false;b.textContent='重新整理'}});
 window.addEventListener('hashchange',()=>{if(location.hash==='#settings'&&CLOUD){SHOW_SETTINGS=true;rtStatus();$('rtBtn').hidden=false;$('rtBtn').click()}});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&CLOUD)loadCloud().then(pollQuotes).catch(()=>{})});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&CLOUD)loadCloud().then(pollQuotes).catch(()=>{});if(document.visibilityState==='visible')loadFutures()});
 $('rtBtn').addEventListener('click',()=>{const p=$('rtPanel');p.hidden=!p.hidden;$('rtBtn').setAttribute('aria-expanded',!p.hidden);
   if(!p.hidden){$('rtInput').value=store.get(RT_KEY)||'';$('rtInput').placeholder=cfgWorker()||'https://tw-quote.你的帳號.workers.dev';rtStatus()}});
 $('rtForm').addEventListener('submit',async e=>{e.preventDefault();
@@ -1359,6 +1464,7 @@ $('rtClear').addEventListener('click',async()=>{try{localStorage.removeItem(RT_K
 (async()=>{
   await init0();
   const v0=store.get('tw_view');if(v0&&v0!=='watch')showView(v0);
+  loadFutures();
 })();
 async function init0(){
   if(GH&&'serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js')}catch(x){}}
