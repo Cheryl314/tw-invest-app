@@ -23,6 +23,7 @@ tw_invest.py — 個人用台股資料蒐集工具（只用 Python 內建模組�
   python tw_invest.py watch list
   python tw_invest.py quote 2330 6488       # 查即時股價（盤中）
   python tw_invest.py snapshot               # 匯出全市場快照 docs/market.json
+  python tw_invest.py holders                # 集保大戶/散戶持股 docs/holders.json
   python tw_invest.py serve                  # 開本機看板 http://127.0.0.1:8765/
                                              # 可直接在網頁新增/移除股票並抓資料
 
@@ -199,6 +200,9 @@ CREATE TABLE IF NOT EXISTS revenue (
 CREATE TABLE IF NOT EXISTS material (
   code TEXT, date TEXT, time TEXT, subject TEXT, detail TEXT,
   PRIMARY KEY (code, date, time, subject));
+CREATE TABLE IF NOT EXISTS holders (
+  code TEXT, date TEXT, big1000 REAL, big400 REAL, small10 REAL, people INTEGER,
+  PRIMARY KEY (code, date));
 CREATE TABLE IF NOT EXISTS news (
   code TEXT, link TEXT, title TEXT, source TEXT, published TEXT,
   sentiment TEXT, fetched_at TEXT, PRIMARY KEY (code, link));
@@ -592,6 +596,116 @@ def cmd_snapshot(args):
     print(f"全市場快照 {len(out['stocks'])} 檔 → {path}")
 
 
+# ---------------------------------------------------------------- 集保股權分散
+TDCC_URL = "https://opendata.tdcc.com.tw/getOD.ashx?id=1-5"
+
+
+def parse_tdcc(raw):
+    """集保股權分散表（每週）。持股分級：1=1-999 股、2=1-5 張、3=5-10 張、…、
+    12=400-600 張、13=600-800 張、14=800-1000 張、15=1000 張以上、16=差異調整、17=合計。
+    回傳 {代碼: (日期, 千張大戶%, 400張以上%, 10張以下%, 股東人數)}"""
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = raw.decode("big5", errors="replace")
+    acc = {}
+    for line in text.splitlines()[1:]:
+        f = [x.strip() for x in line.split(",")]
+        if len(f) < 6 or not re.match(r"^(\d{4}|00\d{2,4}[A-Z]?)$", f[1]):  # 股票與 ETF，略過權證
+            continue
+        try:
+            lv, people, pct = int(f[2]), int(f[3] or 0), float(f[5] or 0)
+        except ValueError:
+            continue
+        a = acc.setdefault(f[1], {"d": f[0], "b1k": 0.0, "b400": 0.0, "s10": 0.0, "people": 0})
+        if lv == 15:
+            a["b1k"] += pct
+        if 12 <= lv <= 15:
+            a["b400"] += pct
+        if 1 <= lv <= 3:
+            a["s10"] += pct
+        if lv == 17:
+            a["people"] = people
+    return {c: (f"{a['d'][:4]}-{a['d'][4:6]}-{a['d'][6:8]}", round(a["b1k"], 2), round(a["b400"], 2),
+                round(a["s10"], 2), a["people"]) for c, a in acc.items() if a["people"]}
+
+
+def focus_codes(con):
+    codes = set(watchlist(con))
+    cf = BASE_DIR / "docs" / "concepts.json"
+    if cf.exists():
+        try:
+            for c in json.loads(cf.read_text(encoding="utf-8")).get("concepts", []):
+                codes.update(s.get("code", "") for s in c.get("stocks", []))
+        except Exception:  # noqa: BLE001
+            pass
+    return codes
+
+
+def cmd_holders(args):
+    rows = parse_tdcc(http_get(TDCC_URL, timeout=90))
+    if not rows:
+        sys.exit("集保資料解析失敗")
+    con = db()
+    con.executemany("INSERT OR REPLACE INTO holders VALUES (?,?,?,?,?,?)",
+                    [(c, *v) for c, v in rows.items()])
+    con.commit()
+    date = next(iter(rows.values()))[0]
+    hist = {}
+    for c in sorted(focus_codes(con)):
+        r = con.execute("SELECT date,big1000,big400,small10,people FROM holders WHERE code=? "
+                        "ORDER BY date DESC LIMIT 26", (c,)).fetchall()
+        if r:
+            hist[c] = [list(x) for x in reversed(r)]
+    out = {"date": date, "levels": "千張大戶=1000張以上；大戶=400張以上；散戶=10張以下（占集保股數%）",
+           "hist": hist, "latest": {c: list(v[1:]) for c, v in rows.items()}}
+    path = BASE_DIR / args.out
+    path.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    con.close()
+    print(f"集保股權分散 {date}：{len(rows)} 檔，歷史 {len(hist)} 檔 → {path}")
+
+
+# ---------------------------------------------------------------- 籌碼（FinMind）
+def finmind(dataset, code, days):
+    start = (datetime.now() - __import__("datetime").timedelta(days=days)).strftime("%Y-%m-%d")
+    url = ("https://api.finmindtrade.com/api/v4/data?"
+           + urllib.parse.urlencode({"dataset": dataset, "data_id": code, "start_date": start}))
+    tok = os.environ.get("FINMIND_TOKEN")
+    req = urllib.request.Request(url, headers={"User-Agent": UA, **({"Authorization": f"Bearer {tok}"} if tok else {})})
+    with urllib.request.urlopen(req, timeout=30, context=SSL_CTX) as r:
+        j = json.loads(r.read().decode("utf-8"))
+    if j.get("status") != 200:
+        raise RuntimeError(f"FinMind {j.get('msg')}")
+    return j.get("data") or []
+
+
+def chips_data(code):
+    if not CODE_RE.match(code):
+        raise ValueError("code 參數格式：2330")
+    out, errs = {"code": code, "inst": [], "margin": []}, []
+    try:
+        days = {}
+        for x in finmind("TaiwanStockInstitutionalInvestorsBuySell", code, 50):
+            d = days.setdefault(x["date"], [0.0, 0.0, 0.0])
+            net = ((x.get("buy") or 0) - (x.get("sell") or 0)) / 1000
+            n = x.get("name")
+            d[0 if n in ("Foreign_Investor", "Foreign_Dealer_Self") else 1 if n == "Investment_Trust" else 2] += net
+        out["inst"] = [[k, *[round(v) for v in days[k]]] for k in sorted(days)]
+    except Exception as e:  # noqa: BLE001
+        errs.append(str(e))
+    try:
+        rows = sorted(finmind("TaiwanStockMarginPurchaseShortSale", code, 120), key=lambda x: x["date"])
+        out["margin"] = [[x["date"], x.get("MarginPurchaseTodayBalance"), x.get("ShortSaleTodayBalance"),
+                          (x.get("MarginPurchaseTodayBalance") or 0) - (x.get("MarginPurchaseYesterdayBalance") or 0),
+                          (x.get("ShortSaleTodayBalance") or 0) - (x.get("ShortSaleYesterdayBalance") or 0)] for x in rows]
+    except Exception as e:  # noqa: BLE001
+        errs.append(str(e))
+    if errs and not out["inst"] and not out["margin"]:
+        raise RuntimeError("；".join(errs))
+    out["errors"] = errs
+    return out
+
+
 # ---------------------------------------------------------------- 即時報價
 def _first(s):
     return num(str(s).split("_")[0]) if s else None
@@ -628,6 +742,129 @@ def realtime_quotes(codes):
     return out
 
 
+CHART_RANGES = {"1d": ("1d", "1m"), "5d": ("5d", "5m"), "3mo": ("1y", "1d"),
+                "6mo": ("1y", "1d"), "1y": ("2y", "1d"), "5y": ("10y", "1wk")}
+
+
+def yahoo_chart(code, rng):
+    """走勢/K 線資料（Yahoo Finance 非官方介面）。上市 .TW、上櫃 .TWO。"""
+    if not CODE_RE.match(code) or rng not in CHART_RANGES:
+        raise ValueError("參數：code=2330&range=1d|5d|3mo|6mo|1y|5y")
+    yr, interval = CHART_RANGES[rng]
+    for sfx in (".TW", ".TWO"):
+        url = (f"https://query1.finance.yahoo.com/v8/finance/chart/{code}{sfx}?"
+               + urllib.parse.urlencode({"range": yr, "interval": interval,
+                                         "includePrePost": "false"}))
+        try:
+            j = json.loads(http_get(url, retries=1).decode("utf-8"))
+        except Exception:  # noqa: BLE001  404 = 代碼不在這個市場
+            continue
+        res = ((j.get("chart") or {}).get("result") or [None])[0]
+        if not res or not res.get("timestamp"):
+            continue
+        q = ((res.get("indicators") or {}).get("quote") or [{}])[0]
+        pts = []
+        for i, t in enumerate(res["timestamp"]):
+            c = (q.get("close") or [None] * (i + 1))[i]
+            if c is None:
+                continue
+            g = lambda k: (q.get(k) or [None] * (i + 1))[i]  # noqa: E731
+            pts.append([t, round(g("open") or c, 2), round(g("high") or c, 2),
+                        round(g("low") or c, 2), round(c, 2), g("volume") or 0])
+        if pts:
+            m = res.get("meta") or {}
+            return {"code": code, "symbol": code + sfx, "range": rng, "interval": interval,
+                    "prevClose": m.get("chartPreviousClose") or m.get("previousClose"),
+                    "gmtoffset": m.get("gmtoffset", 28800), "points": pts}
+    raise RuntimeError("查無這個代碼的走勢資料")
+
+
+def news_search(q, limit=20):
+    """新聞搜尋：先試 Google 新聞，失敗或沒結果改用 Bing 新聞。"""
+    try:
+        items = _google_news(q, limit)
+        if items:
+            return items
+    except Exception:  # noqa: BLE001
+        pass
+    url = ("https://www.bing.com/news/search?"
+           + urllib.parse.urlencode({"q": q[:60], "format": "rss", "cc": "TW", "setlang": "zh-Hant"}))
+    root = ET.fromstring(http_get(url))
+    out = []
+    for item in root.iter("item"):
+        link = (item.findtext("link") or "").strip()
+        real = urllib.parse.parse_qs(urllib.parse.urlparse(link).query).get("url", [""])[0]
+        src = ""
+        for ch in item:
+            if ch.tag.endswith("Source"):
+                src = (ch.text or "").strip()
+        try:
+            pub = parsedate_to_datetime(item.findtext("pubDate")).isoformat()
+        except Exception:  # noqa: BLE001
+            pub = ""
+        out.append({"title": (item.findtext("title") or "").strip(),
+                    "link": real if real.startswith("http") else link, "source": src, "published": pub})
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _google_news(q, limit=20):
+    url = ("https://news.google.com/rss/search?"
+           + urllib.parse.urlencode({"q": q[:60], "hl": "zh-TW", "gl": "TW", "ceid": "TW:zh-Hant"}))
+    root = ET.fromstring(http_get(url))
+    out = []
+    for item in root.iter("item"):
+        title = (item.findtext("title") or "").strip()
+        source = (item.findtext("source") or "").strip()
+        if source and title.endswith(f" - {source}"):
+            title = title[: -len(source) - 3]
+        try:
+            pub = parsedate_to_datetime(item.findtext("pubDate")).isoformat()
+        except Exception:  # noqa: BLE001
+            pub = ""
+        out.append({"title": title, "link": (item.findtext("link") or "").strip(),
+                    "source": source, "published": pub})
+        if len(out) >= limit:
+            break
+    return out
+
+
+INDICES = [("^TWII", "台股加權", "台灣"), ("^DJI", "道瓊工業", "美國"), ("^GSPC", "S&P 500", "美國"),
+           ("^IXIC", "那斯達克", "美國"), ("^SOX", "費城半導體", "美國"), ("^N225", "日經 225", "日本"),
+           ("^KS11", "韓國綜合", "韓國"), ("^HSI", "香港恆生", "香港"), ("000001.SS", "上證指數", "中國"),
+           ("^GDAXI", "德國 DAX", "歐洲"), ("^FTSE", "英國富時 100", "歐洲"), ("TWD=X", "美元 / 台幣", "匯率")]
+
+
+def global_indices():
+    """全球主要指數與匯率（Yahoo Finance 非官方介面），平行抓取。"""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(row):
+        sym, name, region = row
+        try:
+            url = (f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}?"
+                   + urllib.parse.urlencode({"range": "1d", "interval": "5m"}))
+            res = json.loads(http_get(url, retries=1).decode("utf-8"))["chart"]["result"][0]
+            m = res.get("meta") or {}
+            closes = [c for c in (res["indicators"]["quote"][0].get("close") or []) if c is not None]
+            price = m.get("regularMarketPrice") or (closes[-1] if closes else None)
+            prev = m.get("chartPreviousClose") or m.get("previousClose")
+            step = max(1, -(-len(closes) // 60))
+            return {"symbol": sym, "name": name, "region": region, "price": price, "prev": prev,
+                    "change": round(price - prev, 2) if price and prev else None,
+                    "pct": round((price / prev - 1) * 100, 2) if price and prev else None,
+                    "time": m.get("regularMarketTime"), "gmtoffset": m.get("gmtoffset"),
+                    "spark": [round(c, 2) for i, c in enumerate(closes)
+                              if i % step == 0 or i == len(closes) - 1]}
+        except Exception:  # noqa: BLE001
+            return None
+
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        items = [r for r in ex.map(one, INDICES) if r]
+    return {"fetched_at": datetime.now().isoformat(), "items": items}
+
+
 def cmd_quote(args):
     q = realtime_quotes([c.upper() for c in args.codes])
     for c in args.codes:
@@ -651,7 +888,7 @@ def cmd_serve(args):
     if not page.exists():
         sys.exit("找不到看板頁面（docs/index.html 或 dashboard.html）")
     static_types = {".webmanifest": "application/manifest+json", ".js": "text/javascript",
-                    ".png": "image/png"}
+                    ".png": "image/png", ".json": "application/json"}
     lock = threading.Lock()  # 一次只跑一個抓取
     allowed_hosts = {f"127.0.0.1:{args.port}", f"localhost:{args.port}"}
 
@@ -681,6 +918,37 @@ def cmd_serve(args):
                 return self._send(200, page.read_bytes(), "text/html; charset=utf-8")
             if self.path == "/api/data":
                 return self._send(200, build_export())
+            if self.path.startswith("/api/chips"):
+                qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+                try:
+                    return self._send(200, chips_data((qs.get("code") or [""])[0].upper()))
+                except ValueError as e:
+                    return self._send(400, {"error": str(e)})
+                except Exception as e:  # noqa: BLE001
+                    return self._send(502, {"error": str(e)})
+            if self.path.startswith("/api/news"):
+                qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+                q = (qs.get("q") or [""])[0].strip()
+                if not q:
+                    return self._send(400, {"error": "q 參數必填"})
+                try:
+                    return self._send(200, {"items": news_search(q)})
+                except Exception as e:  # noqa: BLE001
+                    return self._send(502, {"error": str(e)})
+            if self.path.startswith("/api/indices"):
+                try:
+                    return self._send(200, global_indices())
+                except Exception as e:  # noqa: BLE001
+                    return self._send(502, {"error": str(e)})
+            if self.path.startswith("/api/chart"):
+                qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+                try:
+                    return self._send(200, yahoo_chart((qs.get("code") or [""])[0].upper(),
+                                                       (qs.get("range") or ["1d"])[0]))
+                except ValueError as e:
+                    return self._send(400, {"error": str(e)})
+                except Exception as e:  # noqa: BLE001
+                    return self._send(502, {"error": str(e)})
             if self.path.startswith("/api/quote"):
                 qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
                 codes = [c.strip().upper() for c in ",".join(qs.get("codes", [])).split(",")]
@@ -755,6 +1023,9 @@ def main():
     w.add_argument("--fetch", action="store_true", help="新增後立刻抓資料並匯出 JSON")
     w.add_argument("--skip-news", action="store_true")
     w.set_defaults(func=cmd_watch)
+    ho = sub.add_parser("holders", help="集保股權分散（大戶/散戶持股）→ docs/holders.json")
+    ho.add_argument("--out", default="docs/holders.json")
+    ho.set_defaults(func=cmd_holders)
     sn = sub.add_parser("snapshot", help="匯出全市場最新資料（給 App 新增任何代碼用）")
     sn.add_argument("--out", default="docs/market.json")
     sn.set_defaults(func=cmd_snapshot)
