@@ -724,6 +724,82 @@ def revenue_data(code):
     return {"code": code, "rows": rows}
 
 
+def define_term(q):
+    """名詞的網路解釋（維基百科中文版，轉為台灣正體）。"""
+    q = q.strip()[:40]
+    hdr = {"User-Agent": "tw-invest-app/1.0 (personal stock dashboard)", "Accept-Language": "zh-TW"}
+
+    def summary(title):
+        url = "https://zh.wikipedia.org/api/rest_v1/page/summary/" + urllib.parse.quote(title.replace(" ", "_"))
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=hdr), timeout=20, context=SSL_CTX) as r:
+                j = json.loads(r.read().decode("utf-8"))
+        except Exception:  # noqa: BLE001
+            return None
+        if not j.get("extract") or j.get("type") == "disambiguation":
+            return None
+        return {"title": j.get("title"), "extract": j["extract"],
+                "url": ((j.get("content_urls") or {}).get("desktop") or {}).get("page", "")}
+
+    wiki, err = summary(q), None
+    if not wiki:
+        try:
+            url = "https://zh.wikipedia.org/w/api.php?" + urllib.parse.urlencode(
+                {"action": "query", "list": "search", "srsearch": q, "srlimit": 3, "format": "json"})
+            with urllib.request.urlopen(urllib.request.Request(url, headers=hdr), timeout=20, context=SSL_CTX) as r:
+                for t in [x["title"] for x in json.loads(r.read().decode("utf-8"))["query"]["search"]]:
+                    wiki = summary(t)
+                    if wiki:
+                        break
+        except Exception as e:  # noqa: BLE001
+            err = str(e)
+    return {"q": q, "wiki": wiki, "error": err}
+
+
+def futures_data():
+    """台指期即時報價＋當前時段（日盤／夜盤）分鐘走勢，來源鉅亨網。"""
+    sym = "TWF:TXF:FUTURES"
+
+    def get(u):
+        req = urllib.request.Request(u, headers={"User-Agent": UA, "Accept": "application/json",
+                                                 "Referer": "https://www.cnyes.com/"})
+        with urllib.request.urlopen(req, timeout=20, context=SSL_CTX) as r:
+            return json.loads(r.read().decode("utf-8")).get("data")
+
+    q = ch = None
+    try:
+        q = (get("https://ws.api.cnyes.com/ws/api/v1/quote/quotes/" + sym) or [None])[0]
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        ch = get("https://ws.api.cnyes.com/ws/api/v1/charting/history?"
+                 + urllib.parse.urlencode({"resolution": 1, "symbol": sym, "quote": 1}))
+    except Exception:  # noqa: BLE001
+        pass
+    if not q and not ch:
+        raise RuntimeError("台指期資料讀取失敗")
+    q = q or (ch or {}).get("quote") or {}
+
+    def n(v):
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return None
+    pts = []
+    if ch and isinstance(ch.get("t"), list):
+        for i, t in enumerate(ch["t"]):
+            c = n((ch.get("c") or [None] * (i + 1))[i])
+            if c is not None:
+                pts.append([t, c, n((ch.get("v") or [0] * (i + 1))[i]) or 0])
+    pts.sort(key=lambda x: x[0])
+    return {"name": q.get("200009") or "台指期", "price": n(q.get("6")), "change": n(q.get("11")),
+            "pct": n(q.get("56")), "high": n(q.get("12")), "low": n(q.get("13")), "open": n(q.get("19")),
+            "ref": n(q.get("21")), "limitUp": n(q.get("75")), "limitDown": n(q.get("76")),
+            "volume": n(q.get("200013")), "time": n(q.get("200007")),
+            "sessions": q.get("800003") or (ch or {}).get("session") or [],
+            "chartSessions": (ch or {}).get("session") or [], "points": pts}
+
+
 # ---------------------------------------------------------------- 即時報價
 def _first(s):
     return num(str(s).split("_")[0]) if s else None
@@ -922,6 +998,8 @@ def cmd_serve(args):
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Referrer-Policy", "no-referrer")
             self.end_headers()
             self.wfile.write(body)
 
@@ -932,10 +1010,21 @@ def cmd_serve(args):
         def do_GET(self):
             if not self._host_ok():
                 return self._send(403, {"error": "host not allowed"})
-            if self.path in ("/", "/index.html"):
+            if urllib.parse.urlparse(self.path).path in ("/", "/index.html"):
                 return self._send(200, page.read_bytes(), "text/html; charset=utf-8")
             if self.path == "/api/data":
                 return self._send(200, build_export())
+            if self.path.startswith("/api/futures"):
+                try:
+                    return self._send(200, futures_data())
+                except Exception as e:  # noqa: BLE001
+                    return self._send(502, {"error": str(e)})
+            if self.path.startswith("/api/define"):
+                qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+                q = (qs.get("q") or [""])[0]
+                if not q.strip():
+                    return self._send(400, {"error": "q 參數必填"})
+                return self._send(200, define_term(q))
             if self.path.startswith("/api/revenue"):
                 qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
                 try:
@@ -983,7 +1072,7 @@ def cmd_serve(args):
                                             "quotes": realtime_quotes(codes)})
                 except Exception as e:  # noqa: BLE001
                     return self._send(502, {"error": str(e)})
-            name = self.path.lstrip("/")
+            name = urllib.parse.urlparse(self.path).path.lstrip("/")  # 去掉 ?t= 等查詢字串
             f = docs / name
             if (re.fullmatch(r"[\w.-]+", name) and f.suffix in static_types
                     and f.is_file()):
