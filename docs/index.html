@@ -70,6 +70,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
   <a class="ditem" href="#" data-v="global"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg><span>全球股市</span><small>主要指數、匯率與市場新聞</small></a>
   <a class="ditem" href="#" data-v="concepts"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5"/></svg><span>概念股</span><small>產業題材知識庫與成分股</small></a>
   <a class="ditem" href="#" data-v="companies"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21V7l8-4 8 4v14M9 21v-5h6v5M8 10h1M15 10h1M8 13h1M15 13h1"/></svg><span>企業新聞</span><small>國內外大企業動態</small></a>
+  <a class="ditem" href="#" data-v="glossary"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5zM4 19a2 2 0 0 1 2-2h13M8 7h7M8 11h5"/></svg><span>名詞解釋</span><small>基本面、技術面、籌碼、交易制度</small></a>
   <p class="dfoot">新聞來源：鉅亨網、Google／Bing 新聞；指數：Yahoo Finance。僅供個人研究，不構成投資建議。</p>
 </nav>
 <header class="top">
@@ -239,8 +240,12 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 
   <section class="sec">
     <h3>月營收<span id="revNote"></span></h3>
+    <div class="seg" id="revTabs" role="group" aria-label="營收區間" style="margin-bottom:6px">
+      <button class="chip" type="button" data-rv="12">1 年</button><button class="chip" type="button" data-rv="36">3 年</button><button class="chip" type="button" data-rv="60">5 年</button>
+    </div>
+    <div class="cinfo" id="revInfo" aria-live="polite"></div>
     <div class="legend"><span><i style="background:var(--teal)"></i>當月營收（億元）</span><span><i style="background:var(--up);height:3px;vertical-align:3px"></i>年增率 %</span></div>
-    <div class="fig"><svg id="revChart" role="img" aria-label="月營收長條圖與年增率"></svg></div>
+    <div class="fig" style="touch-action:pan-y"><svg id="revChart" role="img" aria-label="月營收長條圖與年增率，可點擊查看各月數值" style="cursor:crosshair;outline:none"></svg></div>
   </section>
 
 <style>
@@ -341,7 +346,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .cpstat{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;margin-bottom:10px}
 .cpstat b{font-weight:500;color:var(--mut);margin-right:4px}
 .cprows{list-style:none;margin:0 0 24px;padding:0;border-top:1px solid var(--rule)}
-.cprows li{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1.2fr) 90px 110px 84px;gap:4px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--rule)}
+.cprows li{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1.2fr) 90px 110px 84px 36px;gap:4px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--rule)}
 .cprows .nm{background:none;border:0;padding:0;text-align:left;cursor:pointer;color:var(--ink);font-weight:600;font-size:15px}
 .cprows .nm small{display:block;font-weight:400;color:var(--mut);font-size:13px}
 .cprows .nm:hover{color:var(--teal)}
@@ -349,20 +354,60 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .cprows .pr,.cprows .cg{text-align:right;font:500 15px Inter,"Noto Sans TC",sans-serif;white-space:nowrap}
 .cprows .ad{min-height:36px;border:1px solid var(--teal);background:transparent;color:var(--teal);border-radius:18px;cursor:pointer;font-size:13px}
 .cprows .ad[disabled]{border-color:var(--rule);color:var(--mut);cursor:default}
-@media(max-width:700px){.cprows li{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"nm pr ad" "rl cg ad"}.cprows .nm{grid-area:nm}.cprows .rl{grid-area:rl}.cprows .pr{grid-area:pr}.cprows .cg{grid-area:cg;font-size:13px}.cprows .ad{grid-area:ad}}
+.cprows .rmx{width:32px;height:32px;border:0;border-radius:50%;background:transparent;color:var(--mut);font-size:18px;cursor:pointer}
+.cprows .rmx:hover{background:var(--card);color:var(--up)}
+.cpbar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.cpform{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.cpform[hidden]{display:none}
+.cpform input{flex:1 1 160px;min-height:40px;padding:0 12px;border:1px solid var(--rule);border-radius:18px;background:transparent;font-size:16px}
+.cpform button{min-height:40px;padding:0 14px;border-radius:18px;cursor:pointer;font-weight:600}
+.cpform .go{border:0;background:var(--teal);color:var(--bg)}.cpform .no{border:1px solid var(--rule);background:transparent}
+.cpc .bd{font-size:12px;font-weight:500;padding:1px 6px;border-radius:3px;background:var(--soft);color:var(--teal);margin-left:6px;vertical-align:2px}
+.cpact{display:flex;gap:4px 16px;flex-wrap:wrap;margin:-12px 0 20px}
+@media(max-width:700px){.cprows li{grid-template-columns:minmax(0,1fr) auto auto 32px;grid-template-areas:"nm pr ad rm" "rl cg ad rm"}.cprows .rmx{grid-area:rm}.cprows .nm{grid-area:nm}.cprows .rl{grid-area:rl}.cprows .pr{grid-area:pr}.cprows .cg{grid-area:cg;font-size:13px}.cprows .ad{grid-area:ad}}
 </style>
 <section class="view" id="vConcept" hidden aria-label="概念股">
   <div id="cpList">
     <div class="vhead"><span class="mut" id="cpTime"></span><button class="btn" id="cpRefresh" type="button">重新整理</button></div>
+    <div class="cpbar"><button class="btn solid" id="cpNewBtn" type="button">＋ 自訂概念</button></div>
+    <form class="cpform" id="cpNewForm" hidden autocomplete="off">
+      <input id="cpNewName" maxlength="20" placeholder="概念名稱，例如：我的存股" aria-label="概念名稱" required>
+      <input id="cpNewDesc" maxlength="100" placeholder="說明（選填）" aria-label="概念說明">
+      <button class="go" type="submit">建立</button><button class="no" type="button" id="cpNewCancel">取消</button>
+    </form>
     <div class="cpgrid" id="cpGrid"></div>
     <p class="vnote" id="cpNote"></p>
+    <p class="vnote" id="cpHidden"></p>
   </div>
   <div id="cpDetail" hidden>
     <div class="cphead"><button class="btn" id="cpBack" type="button">← 全部概念</button><h2 id="cpName"></h2><p id="cpDesc"></p></div>
     <div class="cpstat" id="cpStat"></div>
+    <form class="cpform" id="cpAddForm" autocomplete="off">
+      <input id="cpAddCode" maxlength="6" placeholder="加入股票代碼，如 2330" aria-label="加入股票代碼">
+      <input id="cpAddRole" maxlength="12" placeholder="角色（選填）" aria-label="角色">
+      <button class="go" type="submit">加入</button>
+    </form>
     <ul class="cprows" id="cpRows"></ul>
+    <div class="cpact" id="cpAct"></div>
     <div class="sec2"><h3>相關新聞</h3><ul class="feed" id="cpNews"></ul></div>
   </div>
+</section>
+<style>
+.gl{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin-top:6px}
+.gc{border:1px solid var(--rule);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.gc h4{margin:0;font-size:17px}.gc h4 small{font-weight:400;font-size:13px;color:var(--mut);margin-left:6px}
+.gc .cat{font-size:12px;color:var(--teal)}
+.gc p{margin:6px 0 0;font-size:15px;line-height:1.6}
+.gc .wh{margin-top:6px;font-size:13px;color:var(--mut)}
+.gc mark{background:color-mix(in srgb,var(--teal) 22%,transparent);color:inherit;border-radius:2px}
+.glsearch{width:100%;max-width:520px;min-height:44px;padding:0 14px;border:1px solid var(--rule);border-radius:22px;background:transparent;font-size:16px;margin-bottom:10px}
+</style>
+<section class="view" id="vGloss" hidden aria-label="名詞解釋">
+  <input class="glsearch" id="glQ" type="search" placeholder="搜尋名詞，例如：本益比、融資、K 線" aria-label="搜尋名詞">
+  <div class="tools" id="glTabs"></div>
+  <p class="vnote" id="glCount"></p>
+  <div class="gl" id="glList"></div>
+  <p class="vnote">名詞解釋為一般性說明，交易規則以證交所、櫃買中心最新公告為準，不構成投資建議。</p>
 </section>
 <section class="view" id="vComp" hidden aria-label="企業新聞">
   <div class="vhead"><span class="mut" id="coTime"></span><button class="btn" id="coRefresh" type="button">重新整理</button></div>
@@ -598,7 +643,7 @@ function renderStock(){
   const k=[['本益比',nf(v.pe),v.pe>30?'偏高':v.pe&&v.pe<12?'偏低':''],['殖利率',v.yield==null?'—':nf(v.yield)+'%',v.yield>=4?'高殖利率':''],
     ['股價淨值比',nf(v.pb),''],['最新月營收年增',r.yoy==null?'—':sgn(r.yoy)+nf(r.yoy,1)+'%',r.ym?r.ym:'']];
   $('kpis').innerHTML=k.map(([a,b,d])=>`<div class="kpi"><b>${esc(a)}</b><span class="num">${esc(b)}</span><small>${esc(d)||'&nbsp;'}</small></div>`).join('');
-  $('revNote').textContent=s.revenue?.length?`最近 ${Math.min(12,s.revenue.length)} 個月`:'';
+  loadRev(s);
   drawRev();renderNotes(s);renderNews();renderMat(s);renderList();updateChart();updateChips();
 }
 
@@ -814,7 +859,7 @@ $('cModes').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if
   document.querySelectorAll('#cModes .chip').forEach(x=>x.setAttribute('aria-pressed',x===b));drawChart()});
 
 /* ---------- 側邊選單與頁面 ---------- */
-const VIEWS={watch:['vWatch','台股觀察站'],global:['vGlobal','全球股市'],concepts:['vConcept','概念股'],companies:['vComp','企業新聞']};
+const VIEWS={watch:['vWatch','台股觀察站'],global:['vGlobal','全球股市'],concepts:['vConcept','概念股'],companies:['vComp','企業新聞'],glossary:['vGloss','名詞解釋']};
 let VIEW='watch';
 function openDrawer(){const d=$('drawer');d.removeAttribute('inert');d.classList.add('open');$('scrim').classList.add('on');$('menuBtn').setAttribute('aria-expanded','true');
   setTimeout(()=>d.querySelector('[aria-current=page]')?.focus(),60)}
@@ -826,7 +871,7 @@ function showView(v){
   $('ttl').textContent=VIEWS[v][1];document.title=v==='watch'?'台股觀察站':VIEWS[v][1]+'｜台股觀察站';
   document.querySelector('.load').style.display=v==='watch'?'':'none';$('meta').style.display=v==='watch'?'':'none';
   $('rtPanel').hidden=true;closeDrawer();window.scrollTo(0,0);
-  if(v==='global')loadGlobal();if(v==='companies')loadCompanies();if(v==='concepts')loadConcepts();
+  if(v==='global')loadGlobal();if(v==='companies')loadCompanies();if(v==='concepts')loadConcepts();if(v==='glossary')renderGloss();
 }
 $('menuBtn').addEventListener('click',openDrawer);
 $('drawerClose').addEventListener('click',closeDrawer);
@@ -935,7 +980,7 @@ $('coAdd').addEventListener('submit',e=>{e.preventDefault();const v=$('coInput')
   coTab=COS.find(c=>c[0]===v)?.[0]||v;store.set('tw_cotab',coTab);loadCompanies()});
 $('coRefresh').addEventListener('click',()=>{Object.keys(NC).forEach(k=>delete NC[k]);loadCompanies()});
 
-const CONCEPTS_DEFAULT={"updated":"2026-12-07","note":"概念分類與代表股為整理的參考起點，不是完整名單，也不構成投資建議。可直接編輯本檔案增修。","concepts":[{"id":"ai-server","name":"AI 伺服器","desc":"生成式 AI 帶動資料中心建置，GPU／ASIC 伺服器從主機板、組裝到整櫃出貨都由台廠主導，是近年最核心的 AI 供應鏈。","keywords":["AI伺服器","AI 伺服器"],"stocks":[{"code":"2382","name":"廣達","role":"伺服器代工"},{"code":"3231","name":"緯創","role":"伺服器代工"},{"code":"6669","name":"緯穎","role":"雲端伺服器"},{"code":"2317","name":"鴻海","role":"伺服器整櫃組裝"},{"code":"2356","name":"英業達","role":"伺服器代工"},{"code":"2376","name":"技嘉","role":"伺服器品牌"},{"code":"2308","name":"台達電","role":"電源與散熱"},{"code":"3017","name":"奇鋐","role":"散熱模組"}]},{"id":"cowos","name":"CoWoS／先進封裝","desc":"把 GPU 與 HBM 記憶體封裝在一起的先進封裝技術，產能一直是 AI 晶片出貨的瓶頸，帶動封測與設備廠擴產。","keywords":["CoWoS","先進封裝"],"stocks":[{"code":"2330","name":"台積電","role":"先進封裝主導"},{"code":"3711","name":"日月光投控","role":"封裝測試"},{"code":"3131","name":"弘塑","role":"濕製程設備"},{"code":"6187","name":"萬潤","role":"封裝設備"},{"code":"3583","name":"辛耘","role":"濕製程設備"},{"code":"6640","name":"均華","role":"封裝設備"},{"code":"2449","name":"京元電子","role":"晶片測試"}]},{"id":"silicon-photonics","name":"矽光子／CPO","desc":"以光取代電傳輸資料，降低資料中心耗電與延遲；共同封裝光學（CPO）被視為下一代 AI 網路的關鍵技術。","keywords":["矽光子","CPO"],"stocks":[{"code":"3363","name":"上詮","role":"光纖連接元件"},{"code":"3450","name":"聯鈞","role":"光通訊封裝"},{"code":"4979","name":"華星光","role":"光收發模組"},{"code":"3081","name":"聯亞","role":"雷射磊晶"},{"code":"2455","name":"全新","role":"光通訊磊晶"},{"code":"6442","name":"光聖","role":"光纖元件"},{"code":"3105","name":"穩懋","role":"化合物半導體代工"}]},{"id":"cooling","name":"散熱／液冷","desc":"AI 晶片功耗大增，散熱從氣冷走向水冷、液冷，散熱模組與機櫃級液冷方案需求快速成長。","keywords":["散熱","液冷"],"stocks":[{"code":"3017","name":"奇鋐","role":"散熱模組"},{"code":"3324","name":"雙鴻","role":"散熱模組"},{"code":"3653","name":"健策","role":"均熱片"},{"code":"2421","name":"建準","role":"風扇"},{"code":"8996","name":"高力","role":"熱交換器"},{"code":"2308","name":"台達電","role":"電源與液冷"}]},{"id":"asic","name":"ASIC／IC 設計服務","desc":"雲端大廠自研 AI 晶片（ASIC）成趨勢，委託設計服務公司開發，也帶動矽智財（IP）授權。","keywords":["ASIC","IC設計服務"],"stocks":[{"code":"3661","name":"世芯-KY","role":"ASIC 設計服務"},{"code":"3443","name":"創意","role":"ASIC 設計服務"},{"code":"3035","name":"智原","role":"ASIC 設計服務"},{"code":"2454","name":"聯發科","role":"客製化晶片"},{"code":"6643","name":"M31","role":"矽智財 IP"},{"code":"3529","name":"力旺","role":"矽智財 IP"}]},{"id":"memory","name":"記憶體","desc":"DRAM 與 NAND Flash 價格具循環性，AI 帶動 HBM 與高容量記憶體需求，報價走勢是觀察重點。","keywords":["記憶體","DRAM"],"stocks":[{"code":"2408","name":"南亞科","role":"DRAM"},{"code":"2344","name":"華邦電","role":"利基型記憶體"},{"code":"2337","name":"旺宏","role":"NOR／NAND Flash"},{"code":"8299","name":"群聯","role":"NAND 控制晶片"},{"code":"3260","name":"威剛","role":"記憶體模組"},{"code":"4967","name":"十銓","role":"記憶體模組"}]},{"id":"pcb","name":"PCB／載板／CCL","desc":"AI 伺服器使用高層數板與 ABF 載板，對銅箔基板（CCL）材料規格要求也更高，帶動相關廠商升級。","keywords":["PCB","ABF載板","CCL"],"stocks":[{"code":"3037","name":"欣興","role":"ABF 載板"},{"code":"8046","name":"南電","role":"ABF 載板"},{"code":"3189","name":"景碩","role":"IC 載板"},{"code":"2383","name":"台光電","role":"銅箔基板"},{"code":"6274","name":"台燿","role":"銅箔基板"},{"code":"2368","name":"金像電","role":"伺服器板"}]},{"id":"networking","name":"網通／交換器","desc":"資料中心高速交換器（400G／800G）與 Wi-Fi、衛星網通設備，受惠雲端與 AI 網路升級。","keywords":["交換器","網通"],"stocks":[{"code":"2345","name":"智邦","role":"資料中心交換器"},{"code":"3596","name":"智易","role":"寬頻設備"},{"code":"6285","name":"啟碁","role":"網通與衛星"},{"code":"5388","name":"中磊","role":"寬頻設備"},{"code":"3380","name":"明泰","role":"網通設備"}]},{"id":"robot","name":"機器人","desc":"工業自動化與人形機器人帶動精密傳動元件、控制器與視覺系統需求。","keywords":["機器人","人形機器人"],"stocks":[{"code":"2049","name":"上銀","role":"線性滑軌"},{"code":"1590","name":"亞德客-KY","role":"氣動元件"},{"code":"4583","name":"台灣精銳","role":"減速機"},{"code":"2359","name":"所羅門","role":"機器視覺"},{"code":"8374","name":"羅昇","role":"自動化系統"}]},{"id":"leo-satellite","name":"低軌衛星","desc":"低軌衛星通訊（如 Starlink）帶動衛星板材、天線、地面接收設備需求。","keywords":["低軌衛星"],"stocks":[{"code":"2313","name":"華通","role":"衛星用 PCB"},{"code":"3491","name":"昇達科","role":"微波元件"},{"code":"6285","name":"啟碁","role":"衛星地面設備"},{"code":"2314","name":"台揚","role":"微波通訊"},{"code":"2312","name":"金寶","role":"衛星相關代工"}]},{"id":"power-grid","name":"重電／電網","desc":"台電強韌電網計畫與 AI 資料中心用電需求，帶動變壓器、配電盤與電力設備訂單。","keywords":["重電","強韌電網"],"stocks":[{"code":"1513","name":"中興電","role":"電力設備"},{"code":"1519","name":"華城","role":"變壓器"},{"code":"1503","name":"士電","role":"重電設備"},{"code":"1504","name":"東元","role":"馬達與電機"},{"code":"1514","name":"亞力","role":"配電設備"}]},{"id":"ev","name":"電動車","desc":"電動車滲透率提升，帶動車用電子、充電樁、電源與連接線束需求。","keywords":["電動車"],"stocks":[{"code":"2308","name":"台達電","role":"電源與充電"},{"code":"3665","name":"貿聯-KY","role":"線束"},{"code":"1533","name":"車王電","role":"車用電子"},{"code":"4551","name":"智伸科","role":"汽車零件"},{"code":"1536","name":"和大","role":"傳動零件"}]},{"id":"green-energy","name":"綠能／風電／太陽能","desc":"能源轉型政策帶動離岸風電、太陽能與儲能建置。","keywords":["綠能","離岸風電","太陽能"],"stocks":[{"code":"9958","name":"世紀鋼","role":"風電水下基礎"},{"code":"6806","name":"森崴能源","role":"再生能源工程"},{"code":"3708","name":"上緯投控","role":"風電材料"},{"code":"6443","name":"元晶","role":"太陽能"},{"code":"1519","name":"華城","role":"併網設備"}]},{"id":"apple","name":"蘋果供應鏈","desc":"iPhone、Mac 等蘋果產品的組裝與零組件供應商，業績隨新品週期波動。","keywords":["蘋果供應鏈"],"stocks":[{"code":"2317","name":"鴻海","role":"組裝代工"},{"code":"4938","name":"和碩","role":"組裝代工"},{"code":"3008","name":"大立光","role":"鏡頭"},{"code":"2474","name":"可成","role":"機殼"},{"code":"3406","name":"玉晶光","role":"鏡頭"},{"code":"2354","name":"鴻準","role":"機殼"}]},{"id":"semi-equipment","name":"半導體設備／廠務","desc":"晶圓廠擴產帶動無塵室工程、廠務系統與設備零件需求。","keywords":["半導體設備","廠務"],"stocks":[{"code":"6196","name":"帆宣","role":"廠務工程"},{"code":"2404","name":"漢唐","role":"無塵室工程"},{"code":"5536","name":"聖暉*","role":"無塵室工程"},{"code":"3131","name":"弘塑","role":"濕製程設備"},{"code":"3583","name":"辛耘","role":"設備代理與製造"}]},{"id":"shipping","name":"航運","desc":"貨櫃與航空運價受全球貿易、地緣政治與運力供需影響，波動大、配息常隨獲利變化。","keywords":["航運","貨櫃"],"stocks":[{"code":"2603","name":"長榮","role":"貨櫃航運"},{"code":"2609","name":"陽明","role":"貨櫃航運"},{"code":"2615","name":"萬海","role":"貨櫃航運"},{"code":"2618","name":"長榮航","role":"航空"},{"code":"2610","name":"華航","role":"航空"}]},{"id":"financial","name":"金融股","desc":"以壽險、銀行為主的金控，受利率、股市與匯率影響，常被視為穩定配息的存股標的。","keywords":["金控","金融股"],"stocks":[{"code":"2881","name":"富邦金","role":"金控"},{"code":"2882","name":"國泰金","role":"金控"},{"code":"2891","name":"中信金","role":"金控"},{"code":"2886","name":"兆豐金","role":"金控"},{"code":"2884","name":"玉山金","role":"金控"}]},{"id":"ic-design","name":"IC 設計","desc":"手機、PC、電視、網通等晶片設計公司，營運與終端需求及庫存循環高度相關。","keywords":["IC設計"],"stocks":[{"code":"2454","name":"聯發科","role":"手機與多元晶片"},{"code":"2379","name":"瑞昱","role":"網通與多媒體晶片"},{"code":"3034","name":"聯詠","role":"顯示驅動晶片"},{"code":"6415","name":"矽力*-KY","role":"電源管理晶片"},{"code":"5274","name":"信驊","role":"伺服器管理晶片"}]}]};
+const CONCEPTS_DEFAULT={"updated":"2026-12-07","note":"概念分類與代表股為整理的參考起點，不是完整名單，也不構成投資建議。可直接編輯本檔案增修。","concepts":[{"id":"ai-server","name":"AI 伺服器","desc":"生成式 AI 帶動資料中心建置，GPU／ASIC 伺服器從主機板、組裝到整櫃出貨都由台廠主導，是近年最核心的 AI 供應鏈。","keywords":["AI伺服器","AI 伺服器"],"stocks":[{"code":"2382","name":"廣達","role":"伺服器代工"},{"code":"3231","name":"緯創","role":"伺服器代工"},{"code":"6669","name":"緯穎","role":"雲端伺服器"},{"code":"2317","name":"鴻海","role":"伺服器整櫃組裝"},{"code":"2356","name":"英業達","role":"伺服器代工"},{"code":"2376","name":"技嘉","role":"伺服器品牌"},{"code":"2308","name":"台達電","role":"電源與散熱"},{"code":"3017","name":"奇鋐","role":"散熱模組"}]},{"id":"cowos","name":"CoWoS／先進封裝","desc":"把 GPU 與 HBM 記憶體封裝在一起的先進封裝技術，產能一直是 AI 晶片出貨的瓶頸，帶動封測與設備廠擴產。","keywords":["CoWoS","先進封裝"],"stocks":[{"code":"2330","name":"台積電","role":"先進封裝主導"},{"code":"3711","name":"日月光投控","role":"封裝測試"},{"code":"3131","name":"弘塑","role":"濕製程設備"},{"code":"6187","name":"萬潤","role":"封裝設備"},{"code":"3583","name":"辛耘","role":"濕製程設備"},{"code":"6640","name":"均華","role":"封裝設備"},{"code":"2449","name":"京元電子","role":"晶片測試"}]},{"id":"silicon-photonics","name":"矽光子／CPO","desc":"以光取代電傳輸資料，降低資料中心耗電與延遲；共同封裝光學（CPO）被視為下一代 AI 網路的關鍵技術。","keywords":["矽光子","CPO"],"stocks":[{"code":"3363","name":"上詮","role":"光纖連接元件"},{"code":"3450","name":"聯鈞","role":"光通訊封裝"},{"code":"4979","name":"華星光","role":"光收發模組"},{"code":"3081","name":"聯亞","role":"雷射磊晶"},{"code":"2455","name":"全新","role":"光通訊磊晶"},{"code":"6442","name":"光聖","role":"光纖元件"},{"code":"3105","name":"穩懋","role":"化合物半導體代工"}]},{"id":"cooling","name":"散熱／液冷","desc":"AI 晶片功耗大增，散熱從氣冷走向水冷、液冷，散熱模組與機櫃級液冷方案需求快速成長。","keywords":["散熱","液冷"],"stocks":[{"code":"3017","name":"奇鋐","role":"散熱模組"},{"code":"3324","name":"雙鴻","role":"散熱模組"},{"code":"3653","name":"健策","role":"均熱片"},{"code":"2421","name":"建準","role":"風扇"},{"code":"8996","name":"高力","role":"熱交換器"},{"code":"2308","name":"台達電","role":"電源與液冷"}]},{"id":"asic","name":"ASIC／IC 設計服務","desc":"雲端大廠自研 AI 晶片（ASIC）成趨勢，委託設計服務公司開發，也帶動矽智財（IP）授權。","keywords":["ASIC","IC設計服務"],"stocks":[{"code":"3661","name":"世芯-KY","role":"ASIC 設計服務"},{"code":"3443","name":"創意","role":"ASIC 設計服務"},{"code":"3035","name":"智原","role":"ASIC 設計服務"},{"code":"2454","name":"聯發科","role":"客製化晶片"},{"code":"6643","name":"M31","role":"矽智財 IP"},{"code":"3529","name":"力旺","role":"矽智財 IP"}]},{"id":"memory","name":"記憶體","desc":"DRAM 與 NAND Flash 價格具循環性，AI 帶動 HBM 與高容量記憶體需求，報價走勢是觀察重點。","keywords":["記憶體","DRAM"],"stocks":[{"code":"2408","name":"南亞科","role":"DRAM"},{"code":"2344","name":"華邦電","role":"利基型記憶體"},{"code":"2337","name":"旺宏","role":"NOR／NAND Flash"},{"code":"8299","name":"群聯","role":"NAND 控制晶片"},{"code":"3260","name":"威剛","role":"記憶體模組"},{"code":"4967","name":"十銓","role":"記憶體模組"}]},{"id":"pcb","name":"PCB／載板／CCL","desc":"AI 伺服器使用高層數板與 ABF 載板，對銅箔基板（CCL）材料規格要求也更高，帶動相關廠商升級。","keywords":["PCB","ABF載板","CCL"],"stocks":[{"code":"3037","name":"欣興","role":"ABF 載板"},{"code":"8046","name":"南電","role":"ABF 載板"},{"code":"3189","name":"景碩","role":"IC 載板"},{"code":"2383","name":"台光電","role":"銅箔基板"},{"code":"6274","name":"台燿","role":"銅箔基板"},{"code":"2368","name":"金像電","role":"伺服器板"}]},{"id":"networking","name":"網通／交換器","desc":"資料中心高速交換器（400G／800G）與 Wi-Fi、衛星網通設備，受惠雲端與 AI 網路升級。","keywords":["交換器","網通"],"stocks":[{"code":"2345","name":"智邦","role":"資料中心交換器"},{"code":"3596","name":"智易","role":"寬頻設備"},{"code":"6285","name":"啟碁","role":"網通與衛星"},{"code":"5388","name":"中磊","role":"寬頻設備"},{"code":"3380","name":"明泰","role":"網通設備"}]},{"id":"cybersecurity","name":"資安","desc":"企業與政府數位化、AI 應用擴大與地緣政治風險，帶動網路安全、資安監控（SOC）、端點防護與資安顧問服務需求，政策也持續要求關鍵基礎設施強化資安。","keywords":["資安","網路安全"],"stocks":[{"code":"7765","name":"中華資安","role":"資安服務"},{"code":"6690","name":"安碁資訊","role":"資安監控 SOC"},{"code":"3029","name":"零壹","role":"資安產品代理"},{"code":"6214","name":"精誠","role":"系統整合與資安"},{"code":"2480","name":"敦陽科","role":"系統整合與資安"},{"code":"6163","name":"華電網","role":"資安產品代理"},{"code":"6752","name":"叡揚","role":"軟體與資安"},{"code":"6811","name":"宏碁資訊","role":"資訊服務"},{"code":"2453","name":"凌群","role":"系統整合"}]},{"id":"robot","name":"機器人","desc":"工業自動化與人形機器人帶動精密傳動元件、控制器與視覺系統需求。","keywords":["機器人","人形機器人"],"stocks":[{"code":"2049","name":"上銀","role":"線性滑軌"},{"code":"1590","name":"亞德客-KY","role":"氣動元件"},{"code":"4583","name":"台灣精銳","role":"減速機"},{"code":"2359","name":"所羅門","role":"機器視覺"},{"code":"8374","name":"羅昇","role":"自動化系統"}]},{"id":"leo-satellite","name":"低軌衛星","desc":"低軌衛星通訊（如 Starlink）帶動衛星板材、天線、地面接收設備需求。","keywords":["低軌衛星"],"stocks":[{"code":"2313","name":"華通","role":"衛星用 PCB"},{"code":"3491","name":"昇達科","role":"微波元件"},{"code":"6285","name":"啟碁","role":"衛星地面設備"},{"code":"2314","name":"台揚","role":"微波通訊"},{"code":"2312","name":"金寶","role":"衛星相關代工"}]},{"id":"power-grid","name":"重電／電網","desc":"台電強韌電網計畫與 AI 資料中心用電需求，帶動變壓器、配電盤與電力設備訂單。","keywords":["重電","強韌電網"],"stocks":[{"code":"1513","name":"中興電","role":"電力設備"},{"code":"1519","name":"華城","role":"變壓器"},{"code":"1503","name":"士電","role":"重電設備"},{"code":"1504","name":"東元","role":"馬達與電機"},{"code":"1514","name":"亞力","role":"配電設備"}]},{"id":"ev","name":"電動車","desc":"電動車滲透率提升，帶動車用電子、充電樁、電源與連接線束需求。","keywords":["電動車"],"stocks":[{"code":"2308","name":"台達電","role":"電源與充電"},{"code":"3665","name":"貿聯-KY","role":"線束"},{"code":"1533","name":"車王電","role":"車用電子"},{"code":"4551","name":"智伸科","role":"汽車零件"},{"code":"1536","name":"和大","role":"傳動零件"}]},{"id":"green-energy","name":"綠能／風電／太陽能","desc":"能源轉型政策帶動離岸風電、太陽能與儲能建置。","keywords":["綠能","離岸風電","太陽能"],"stocks":[{"code":"9958","name":"世紀鋼","role":"風電水下基礎"},{"code":"6806","name":"森崴能源","role":"再生能源工程"},{"code":"3708","name":"上緯投控","role":"風電材料"},{"code":"6443","name":"元晶","role":"太陽能"},{"code":"1519","name":"華城","role":"併網設備"}]},{"id":"apple","name":"蘋果供應鏈","desc":"iPhone、Mac 等蘋果產品的組裝與零組件供應商，業績隨新品週期波動。","keywords":["蘋果供應鏈"],"stocks":[{"code":"2317","name":"鴻海","role":"組裝代工"},{"code":"4938","name":"和碩","role":"組裝代工"},{"code":"3008","name":"大立光","role":"鏡頭"},{"code":"2474","name":"可成","role":"機殼"},{"code":"3406","name":"玉晶光","role":"鏡頭"},{"code":"2354","name":"鴻準","role":"機殼"}]},{"id":"semi-equipment","name":"半導體設備／廠務","desc":"晶圓廠擴產帶動無塵室工程、廠務系統與設備零件需求。","keywords":["半導體設備","廠務"],"stocks":[{"code":"6196","name":"帆宣","role":"廠務工程"},{"code":"2404","name":"漢唐","role":"無塵室工程"},{"code":"5536","name":"聖暉*","role":"無塵室工程"},{"code":"3131","name":"弘塑","role":"濕製程設備"},{"code":"3583","name":"辛耘","role":"設備代理與製造"}]},{"id":"shipping","name":"航運","desc":"貨櫃與航空運價受全球貿易、地緣政治與運力供需影響，波動大、配息常隨獲利變化。","keywords":["航運","貨櫃"],"stocks":[{"code":"2603","name":"長榮","role":"貨櫃航運"},{"code":"2609","name":"陽明","role":"貨櫃航運"},{"code":"2615","name":"萬海","role":"貨櫃航運"},{"code":"2618","name":"長榮航","role":"航空"},{"code":"2610","name":"華航","role":"航空"}]},{"id":"financial","name":"金融股","desc":"以壽險、銀行為主的金控，受利率、股市與匯率影響，常被視為穩定配息的存股標的。","keywords":["金控","金融股"],"stocks":[{"code":"2881","name":"富邦金","role":"金控"},{"code":"2882","name":"國泰金","role":"金控"},{"code":"2891","name":"中信金","role":"金控"},{"code":"2886","name":"兆豐金","role":"金控"},{"code":"2884","name":"玉山金","role":"金控"}]},{"id":"ic-design","name":"IC 設計","desc":"手機、PC、電視、網通等晶片設計公司，營運與終端需求及庫存循環高度相關。","keywords":["IC設計"],"stocks":[{"code":"2454","name":"聯發科","role":"手機與多元晶片"},{"code":"2379","name":"瑞昱","role":"網通與多媒體晶片"},{"code":"3034","name":"聯詠","role":"顯示驅動晶片"},{"code":"6415","name":"矽力*-KY","role":"電源管理晶片"},{"code":"5274","name":"信驊","role":"伺服器管理晶片"}]}]};
 /* ---------- 籌碼：三大法人、融資融券、大戶持股 ---------- */
 let chipTab=store.get('tw_chiptab')||'inst',CHIPS={},HOLD=null,chipView=null,chipSel=null,CG=null,chipTok=0;
 if(!['inst','margin','holders'].includes(chipTab))chipTab='inst';
@@ -1058,6 +1103,14 @@ $('chipTabs').addEventListener('click',e=>{const b=e.target.closest('[data-ct]')
 
 /* ---------- 概念股知識庫 ---------- */
 let CONCEPTS=null,cpOpen=null,cpQAt=0;
+/* 自訂：存在這台裝置。custom=自建概念、add/rm=各概念增減的股票、hidden=隱藏的預設概念 */
+const CPK='tw_cpov';
+function cpov(){try{const o=JSON.parse(store.get(CPK))||{};return{custom:o.custom||[],add:o.add||{},rm:o.rm||{},hidden:o.hidden||[]}}catch(e){return{custom:[],add:{},rm:{},hidden:[]}}}
+const saveCp=o=>store.set(CPK,JSON.stringify(o));
+function applyCp(c,o){const rm=new Set(o.rm[c.id]||[]),add=(o.add[c.id]||[]).filter(s=>!c.stocks.some(x=>x.code===s.code));
+  return{...c,edited:!c.custom&&!!((o.rm[c.id]||[]).length||(o.add[c.id]||[]).length),stocks:[...c.stocks.filter(s=>!rm.has(s.code)),...add]}}
+function cpList(){const o=cpov();return[...o.custom.map(c=>applyCp({...c,custom:true},o)),...(CONCEPTS?.concepts||[]).filter(c=>!o.hidden.includes(c.id)).map(c=>applyCp(c,o))]}
+const nameFor=code=>MARKET?.stocks?.[code]?.n||QUOTES[code]?.name||DATA.stocks.find(s=>s.code===code)?.company?.short_name||code;
 async function getConcepts(){
   if(CONCEPTS)return CONCEPTS;
   if(CLOUD||LIVE){try{const r=await fetch('concepts.json?t='+Date.now(),{cache:'no-store'});if(r.ok){const j=await r.json();if(Array.isArray(j.concepts)){CONCEPTS=j;return j}}}catch(e){}}
@@ -1074,62 +1127,149 @@ function cpStats(c){const ps=c.stocks.map(s=>cpPx(s.code).pct).filter(x=>x!=null
   return{avg:ps.length?ps.reduce((a,b)=>a+b,0)/ps.length:null,up:ps.filter(x=>x>0).length,dn:ps.filter(x=>x<0).length,n:c.stocks.length}}
 async function loadConcepts(force){
   const C=await getConcepts();renderConcepts();
-  const codes=C.concepts.flatMap(c=>c.stocks.map(s=>s.code));
+  const codes=cpList().flatMap(c=>c.stocks.map(s=>s.code));
   if((force||Date.now()-cpQAt>20e3)&&quoteEndpoint(['2330'])){cpQAt=Date.now();try{await fetchQuotes(codes);renderConcepts()}catch(e){}}
 }
 function renderConcepts(){
   const C=CONCEPTS;if(!C)return;const sample=!CLOUD&&!LIVE;
-  $('cpGrid').innerHTML=C.concepts.map(c=>{const s=cpStats(c);return `<button class="cpc" type="button" data-cp="${esc(c.id)}">
-    <span class="t"><span class="n">${esc(c.name)}</span><span class="a ${cls(s.avg)}">${s.avg==null?'—':sgn(s.avg)+nf(s.avg)+'%'}</span></span>
-    <span class="s">${s.n} 檔　上漲 ${s.up}・下跌 ${s.dn}</span><p>${esc(c.desc)}</p></button>`}).join('');
+  const L=cpList(),hid=cpov().hidden.filter(id=>C.concepts.some(c=>c.id===id));
+  $('cpGrid').innerHTML=L.map(c=>{const s=cpStats(c);return `<button class="cpc" type="button" data-cp="${esc(c.id)}">
+    <span class="t"><span class="n">${esc(c.name)}${c.custom?'<span class="bd">自訂</span>':c.edited?'<span class="bd">已調整</span>':''}</span><span class="a ${cls(s.avg)}">${s.avg==null?'—':sgn(s.avg)+nf(s.avg)+'%'}</span></span>
+    <span class="s">${s.n} 檔　上漲 ${s.up}・下跌 ${s.dn}</span><p>${esc(c.desc||'自訂概念')}</p></button>`}).join('');
+  $('cpHidden').innerHTML=hid.length?`已隱藏 ${hid.length} 個預設概念（${esc(hid.map(id=>C.concepts.find(c=>c.id===id).name).join('、'))}）　<button class="rmkw" type="button" id="cpUnhide" style="color:var(--teal)">全部恢復</button>`:'';
   $('cpNote').textContent=(C.note||'')+'　漲跌幅為成分股今日平均'+(sample?'；目前為範例數值（示意）':'')+'。';
   $('cpTime').textContent='更新 '+nowHM()+'，紅漲綠跌';
   if(cpOpen)renderConceptDetail(false);
 }
 function renderConceptDetail(news){
-  const c=CONCEPTS.concepts.find(x=>x.id===cpOpen);if(!c)return;const st=cpStats(c);
-  $('cpName').textContent=c.name;$('cpDesc').textContent=c.desc;
+  const c=cpList().find(x=>x.id===cpOpen);if(!c){cpOpen=null;$('cpDetail').hidden=true;$('cpList').hidden=false;renderConcepts();return}const st=cpStats(c);
+  $('cpName').textContent=c.name+(c.custom?'（自訂）':'');$('cpDesc').textContent=c.desc||'';
   $('cpStat').innerHTML=it2('平均漲跌',st.avg==null?'—':sgn(st.avg)+nf(st.avg)+'%',cls(st.avg))+it2('上漲',st.up+' 檔')+it2('下跌',st.dn+' 檔')+it2('成分股',st.n+' 檔');
   const have=new Set(DATA.stocks.map(s=>s.code));
   $('cpRows').innerHTML=c.stocks.map(s=>{const x=cpPx(s.code),c2=cls(x.ch);return `<li>
     <button class="nm" type="button" data-open="${esc(s.code)}">${esc(s.name)}<small>${esc(s.code)}</small></button>
     <span class="rl">${esc(s.role||'')}</span><span class="pr num ${c2}">${x.p==null?'—':nf(x.p)}</span>
     <span class="cg num ${c2}">${x.pct==null?'—':sgn(x.ch)+nf(x.ch)+'（'+sgn(x.pct)+nf(x.pct)+'%）'}</span>
-    <button class="ad" type="button" data-add="${esc(s.code)}" ${have.has(s.code)?'disabled':''}>${have.has(s.code)?'已在自選':'＋ 自選'}</button></li>`}).join('');
+    <button class="ad" type="button" data-add="${esc(s.code)}" ${have.has(s.code)?'disabled':''}>${have.has(s.code)?'已在自選':'＋ 自選'}</button>
+    <button class="rmx" type="button" data-rmcp="${esc(s.code)}" aria-label="從這個概念移除 ${esc(s.name)}" title="從概念移除">×</button></li>`}).join('')||'<li class="empty" style="display:block">還沒有成分股，用上方輸入框加入股票代碼。</li>';
+  $('cpAct').innerHTML=c.custom?'<button class="rmkw" type="button" id="cpDel">刪除這個自訂概念</button>'
+    :'<button class="rmkw" type="button" id="cpHide">隱藏這個概念</button>'+(c.edited?'<button class="rmkw" type="button" id="cpReset" style="color:var(--teal)">還原預設成分股</button>':'');
   if(news){$('cpNews').innerHTML='<li class="empty">載入新聞中…</li>';const id=c.id;
-    getNews(c.keywords&&c.keywords.length?c.keywords.join(' OR '):c.name).then(d=>{if(cpOpen===id)$('cpNews').innerHTML=feedHTML(d)})
+    getNews(c.custom?(c.stocks.slice(0,3).map(s=>s.name).join(' OR ')||c.name):c.keywords&&c.keywords.length?c.keywords.join(' OR '):c.name.replace(/[／/].*/,'')).then(d=>{if(cpOpen===id)$('cpNews').innerHTML=feedHTML(d)})
       .catch(e=>{if(cpOpen===id)$('cpNews').innerHTML=`<li class="empty">${esc(e.message)}</li>`})}
 }
 $('cpGrid').addEventListener('click',e=>{const b=e.target.closest('[data-cp]');if(!b)return;cpOpen=b.dataset.cp;$('cpList').hidden=true;$('cpDetail').hidden=false;window.scrollTo(0,0);renderConceptDetail(true)});
 $('cpBack').addEventListener('click',()=>{cpOpen=null;$('cpDetail').hidden=true;$('cpList').hidden=false;renderConcepts()});
 $('cpRefresh').addEventListener('click',()=>{CONCEPTS=null;loadConcepts(true)});
+$('cpNewBtn').addEventListener('click',()=>{$('cpNewForm').hidden=false;$('cpNewName').focus()});
+$('cpNewCancel').addEventListener('click',()=>{$('cpNewForm').hidden=true});
+$('cpNewForm').addEventListener('submit',e=>{e.preventDefault();const n=$('cpNewName').value.trim();if(!n)return;
+  const o=cpov(),id='my-'+Date.now().toString(36);o.custom.unshift({id,name:n.slice(0,20),desc:$('cpNewDesc').value.trim().slice(0,100),keywords:[n],stocks:[]});saveCp(o);
+  $('cpNewName').value='';$('cpNewDesc').value='';$('cpNewForm').hidden=true;cpOpen=id;$('cpList').hidden=true;$('cpDetail').hidden=false;window.scrollTo(0,0);renderConceptDetail(true);$('cpAddCode').focus()});
+$('cpAddCode').addEventListener('input',e=>{const v=e.target.value.toUpperCase().replace(/[^0-9A-Z]/g,'');if(v!==e.target.value)e.target.value=v});
+$('cpAddForm').addEventListener('submit',async e=>{e.preventDefault();const code=$('cpAddCode').value.trim().toUpperCase(),id=cpOpen;
+  if(!/^[0-9A-Z]{4,6}$/.test(code)){$('cpAddCode').focus();return}
+  const c=cpList().find(x=>x.id===id);if(!c)return;if(c.stocks.some(s=>s.code===code)){$('cpAddCode').value='';return}
+  const o=cpov(),role=$('cpAddRole').value.trim().slice(0,12)||'自選加入';
+  o.rm[id]=(o.rm[id]||[]).filter(x=>x!==code);
+  const base=(CONCEPTS?.concepts||[]).find(x=>x.id===id),cu=o.custom.find(x=>x.id===id);
+  if(cu)cu.stocks.push({code,name:nameFor(code),role});
+  else if(!(base&&base.stocks.some(s=>s.code===code)))o.add[id]=[...(o.add[id]||[]),{code,name:nameFor(code),role}];
+  saveCp(o);$('cpAddCode').value='';$('cpAddRole').value='';renderConceptDetail(false);
+  if(quoteEndpoint([code])){try{await fetchQuotes([code]);
+    const o2=cpov(),fix=l=>(l||[]).forEach(s=>{if(s.code===code&&s.name===code)s.name=nameFor(code)});fix(o2.add[id]);fix(o2.custom.find(x=>x.id===id)?.stocks);saveCp(o2);renderConceptDetail(false)}catch(x){}}});
+$('cpAct').addEventListener('click',e=>{const o=cpov(),id=cpOpen;
+  if(e.target.id==='cpHide'){o.hidden=[...new Set([...o.hidden,id])];saveCp(o);cpOpen=null;$('cpDetail').hidden=true;$('cpList').hidden=false;renderConcepts();window.scrollTo(0,0)}
+  if(e.target.id==='cpReset'){delete o.add[id];delete o.rm[id];saveCp(o);renderConceptDetail(false)}
+  if(e.target.id==='cpDel'){o.custom=o.custom.filter(c=>c.id!==id);delete o.add[id];delete o.rm[id];saveCp(o);cpOpen=null;$('cpDetail').hidden=true;$('cpList').hidden=false;renderConcepts();window.scrollTo(0,0)}});
+$('cpHidden').addEventListener('click',e=>{if(e.target.id==='cpUnhide'){const o=cpov();o.hidden=[];saveCp(o);renderConcepts()}});
 $('cpRows').addEventListener('click',async e=>{
+  const x=e.target.closest('[data-rmcp]');if(x){const o=cpov(),code=x.dataset.rmcp,id=cpOpen;
+    const inAdd=(o.add[id]||[]).some(s=>s.code===code);
+    if(inAdd)o.add[id]=o.add[id].filter(s=>s.code!==code);
+    const cu=o.custom.find(c=>c.id===id);if(cu)cu.stocks=cu.stocks.filter(s=>s.code!==code);
+    if(!inAdd&&!cu)o.rm[id]=[...new Set([...(o.rm[id]||[]),code])];
+    saveCp(o);renderConceptDetail(false);hint('');return}
   const a=e.target.closest('[data-add]');if(a&&!a.disabled){a.disabled=true;a.textContent='加入中…';await addCode(a.dataset.add);renderConceptDetail(false);return}
   const o=e.target.closest('[data-open]');if(o){const code=o.dataset.open;if(!DATA.stocks.some(s=>s.code===code))await addCode(code);cur=code;showView('watch');renderStock()}});
 
+const GLOSS=[{"c":"基本面","t":"本益比","e":"P/E","d":"股價 ÷ 每股盈餘（通常用近四季 EPS）。可以想成「用現在的價格買，要幾年的獲利才回本」。成長快的公司本益比通常較高，要和同產業、自己過去的水準比較才有意義；虧損公司沒有本益比。","w":"個股頁上方指標"},{"c":"基本面","t":"每股盈餘","e":"EPS","d":"稅後淨利 ÷ 流通在外股數，代表每一股替股東賺了多少錢，是計算本益比的基礎。","w":""},{"c":"基本面","t":"殖利率","e":"Dividend Yield","d":"近一年現金股利 ÷ 股價。殖利率高不一定好：可能是股價大跌造成，或去年的股利今年未必能維持，要搭配獲利穩定度一起看。","w":"個股頁上方指標"},{"c":"基本面","t":"股價淨值比","e":"P/B","d":"股價 ÷ 每股淨值。常用在金融、景氣循環產業；低於 1 代表股價低於帳面淨值，但也可能反映獲利能力差。","w":"個股頁上方指標"},{"c":"基本面","t":"每股淨值","e":"Book Value per Share","d":"公司淨值（資產減負債）÷ 股數，也就是帳面上每一股分到的價值。","w":""},{"c":"基本面","t":"股東權益報酬率","e":"ROE","d":"稅後淨利 ÷ 股東權益，衡量公司用股東的錢賺錢的效率。長期穩定在高水準的公司通常有競爭優勢，但也要注意是否靠高負債撐出來。","w":""},{"c":"基本面","t":"毛利率","e":"Gross Margin","d":"（營收 − 營業成本）÷ 營收，反映產品的定價能力與成本控制。毛利率持續上升常代表產品組合變好或議價能力提升。","w":""},{"c":"基本面","t":"營業利益率／淨利率","e":"Operating / Net Margin","d":"營業利益率是本業賺錢的能力；淨利率再扣掉業外收支與稅，是最後真正留下的獲利比例。","w":""},{"c":"基本面","t":"月營收","e":"Monthly Revenue","d":"台灣上市櫃公司每月 10 日前要公布上個月的營收，是最即時的基本面數據，常被用來提前推估季度獲利。","w":"個股頁 → 月營收"},{"c":"基本面","t":"年增率","e":"YoY","d":"和去年同一個月比較的成長幅度，能排除季節性（例如農曆年、旺季）的影響，是看營收最常用的指標。","w":"月營收圖的紅色線"},{"c":"基本面","t":"月增率","e":"MoM","d":"和上個月比較的變化。容易受工作天數、出貨時間影響，單月波動大，通常要搭配年增率看。","w":"月營收圖點擊查看"},{"c":"基本面","t":"現金股利／股票股利","e":"Cash / Stock Dividend","d":"現金股利是直接發錢；股票股利是配發新股（配股），會讓股數增加、每股價值被稀釋。","w":""},{"c":"技術面","t":"K 線","e":"Candlestick","d":"用一根「蠟燭」表示一段時間的開盤、最高、最低、收盤價。台股慣例：收盤高於開盤是紅 K（上漲），低於開盤是綠 K（下跌）；上下的細線叫影線，代表盤中曾到過的高低點。","w":"走勢圖 → K 線"},{"c":"技術面","t":"移動平均線","e":"MA","d":"過去 N 天收盤價的平均連成的線。台股常用 MA5（週線）、MA20（月線）、MA60（季線）。股價在均線之上通常視為偏多，均線也常被當作支撐或壓力參考。","w":"K 線圖的 MA5／MA20／MA60"},{"c":"技術面","t":"黃金交叉／死亡交叉","e":"Golden / Death Cross","d":"短天期均線由下往上穿過長天期均線叫黃金交叉，常被視為轉強訊號；反過來向下穿過叫死亡交叉。訊號常有落後與假突破，不宜單獨使用。","w":""},{"c":"技術面","t":"成交量","e":"Volume","d":"一段時間內成交的股數（App 以「張」顯示）。價漲量增通常代表買盤積極；價格創高但量縮，可能代表追價意願不足。","w":"走勢圖下方長條"},{"c":"技術面","t":"均價","e":"Average Price","d":"當天到目前為止所有成交的平均價格（以成交量加權）。股價在均價之上，代表今天多數買進的人是賺錢的，常被當作當日強弱參考。","w":"當日走勢的橘色虛線"},{"c":"技術面","t":"平盤（昨收）","e":"Previous Close","d":"前一個交易日的收盤價，是計算今天漲跌的基準。","w":"當日走勢的灰色虛線"},{"c":"技術面","t":"支撐與壓力","e":"Support / Resistance","d":"支撐是股價跌到某個區間容易有買盤進場的位置；壓力是漲到某區間容易出現賣壓的位置，常出現在前波高低點、均線或大量成交的價位。","w":""},{"c":"技術面","t":"跳空缺口","e":"Gap","d":"今天的價格區間完全沒有和昨天重疊，在 K 線圖上留下空白。向上跳空代表強勢，但缺口有時會被回補。","w":""},{"c":"技術面","t":"日 K／週 K","e":"Daily / Weekly K","d":"一根 K 線代表一天叫日 K，代表一週叫週 K。看長期趨勢用週 K，雜訊比較少。","w":"五年走勢使用週 K"},{"c":"籌碼面","t":"三大法人","e":"Institutional Investors","d":"外資、投信、自營商的合稱。證交所每天盤後公布他們對每檔股票的買賣超，是觀察大資金動向最常用的資料。","w":"個股頁 → 籌碼 → 三大法人"},{"c":"籌碼面","t":"外資","e":"Foreign Investors","d":"外國機構投資人，資金規模最大，對權值股影響明顯。App 中的外資包含外資自營商。","w":"籌碼 → 三大法人"},{"c":"籌碼面","t":"投信","e":"Investment Trust","d":"國內基金公司（含 ETF）。投信偏好中小型成長股，連續買超常被市場關注；季底常有「作帳」行情的說法。","w":"籌碼 → 三大法人"},{"c":"籌碼面","t":"自營商","e":"Dealers","d":"證券商用自己的資金買賣，分為「自行買賣」與發行權證後的「避險」部位，進出通常較短線。","w":"籌碼 → 三大法人"},{"c":"籌碼面","t":"買超／賣超","e":"Net Buy / Net Sell","d":"買進股數多於賣出叫買超，反之叫賣超。單日數字容易有雜訊，連續多日的累計方向比較有參考價值。","w":"三大法人的 5 日、20 日累計"},{"c":"籌碼面","t":"融資","e":"Margin Purchase","d":"投資人向券商借錢買股票。融資餘額大增常被解讀為散戶看多、籌碼變亂；股價大跌時融資戶可能被追繳而加速賣壓。","w":"籌碼 → 融資融券"},{"c":"籌碼面","t":"融券","e":"Short Sale","d":"向券商借股票先賣出（放空），之後再買回還券，看空時使用。","w":"籌碼 → 融資融券"},{"c":"籌碼面","t":"券資比","e":"Short / Margin Ratio","d":"融券餘額 ÷ 融資餘額。比例高代表放空的人多，若股價上漲，空方被迫回補可能推升股價（軋空）。","w":"籌碼 → 融資融券"},{"c":"籌碼面","t":"軋空","e":"Short Squeeze","d":"股價上漲讓放空者虧損，被迫買回股票回補，買盤又推高股價的連鎖現象。","w":""},{"c":"籌碼面","t":"集保股權分散表","e":"TDCC Shareholding Distribution","d":"集保結算所每週公布每檔股票依持股張數分級的人數與比例，可以看出大戶與散戶的持股變化。","w":"籌碼 → 大戶持股"},{"c":"籌碼面","t":"千張大戶","e":"Major Holders","d":"持股 1,000 張以上的股東。千張大戶持股比例上升，常被解讀為籌碼集中、大資金在收集。","w":"籌碼 → 大戶持股"},{"c":"籌碼面","t":"散戶","e":"Retail Investors","d":"一般個人投資人。App 以持股 10 張以下的比例當作散戶指標；散戶比例下降、大戶比例上升，常被視為籌碼轉向集中。","w":"籌碼 → 大戶持股"},{"c":"籌碼面","t":"主力","e":"Major Players","d":"市場對能影響股價的大額資金的泛稱，可能是法人、大戶或特定券商分點，並沒有官方定義。","w":""},{"c":"交易制度","t":"張與股","e":"Lot / Share","d":"台股 1 張 = 1,000 股。報價是每一股的價格，買一張要乘以 1,000。","w":"成交量以「張」顯示"},{"c":"交易制度","t":"零股","e":"Odd Lot","d":"不足 1 張（1～999 股）的交易，盤中與盤後都可以交易，適合小額投資高價股。","w":""},{"c":"交易制度","t":"交易時間","e":"Trading Hours","d":"一般交易時間是平日 09:00～13:30；13:30 收盤後另有 14:00～14:30 的盤後定價交易，以當天收盤價成交。","w":"App 盤中每 20 秒更新"},{"c":"交易制度","t":"漲跌停","e":"Price Limit","d":"台股單日漲跌幅限制為前一日收盤價的 10%，漲到上限叫漲停、跌到下限叫跌停。","w":""},{"c":"交易制度","t":"T+2 交割","e":"Settlement","d":"成交日後第 2 個營業日才完成款券交割，買進的人要在交割日前把錢存進交割帳戶，否則會違約交割。","w":""},{"c":"交易制度","t":"當沖","e":"Day Trading","d":"同一天內買進又賣出同一檔股票，只結算價差。需要符合券商資格並簽署相關文件，現股當沖的證交稅有優惠稅率（依法令期限調整），風險也較高。","w":""},{"c":"交易制度","t":"除權息","e":"Ex-Dividend / Ex-Rights","d":"發放股利時，股價會在除權息日扣掉股利的價值。除息後股價漲回除息前的價格叫「填息」，跌下去沒漲回叫「貼息」。","w":""},{"c":"交易制度","t":"注意股／處置股","e":"Attention / Disposition Stocks","d":"交易量或價格異常時，證交所會公告為注意股；情況持續會列為處置股，限制撮合頻率或要求預收款券，以降低過度投機。","w":""},{"c":"交易制度","t":"限價單／市價單","e":"Limit / Market Order","d":"限價單指定價格，只在該價格或更好的價格成交；市價單不指定價格、以當下可成交的價格立即成交，速度快但成交價可能不如預期。","w":""},{"c":"市場與指數","t":"加權指數","e":"TAIEX","d":"台灣證券交易所發行量加權股價指數，以上市股票市值加權計算，大市值的權值股（如台積電）影響最大。","w":"全球股市 → 台股加權"},{"c":"市場與指數","t":"上市／上櫃／興櫃","e":"TWSE / TPEx / Emerging","d":"上市股票在證交所交易；上櫃股票在櫃買中心交易，多為中小型公司；興櫃是上市櫃前的預備市場，沒有漲跌幅限制、流動性較低。","w":""},{"c":"市場與指數","t":"ETF","e":"Exchange-Traded Fund","d":"在交易所像股票一樣買賣的基金，通常追蹤某個指數或主題，例如市值型、高股息型、主題型 ETF。代號多為 00 開頭。","w":""},{"c":"市場與指數","t":"權值股","e":"Heavyweights","d":"市值大、在指數中占比高的股票，漲跌會明顯影響大盤指數。","w":""},{"c":"市場與指數","t":"市值","e":"Market Cap","d":"股價 × 發行股數，代表市場給這家公司的總價值。","w":""},{"c":"市場與指數","t":"費城半導體指數","e":"SOX","d":"美國費城交易所的半導體類股指數，涵蓋晶片設計、製造與設備公司，和台灣電子股連動性高。","w":"全球股市 → 費城半導體"},{"c":"市場與指數","t":"道瓊／那斯達克／S&P 500","e":"Dow / Nasdaq / S&P 500","d":"美股三大指數：道瓊工業是 30 檔大型藍籌股；那斯達克以科技股為主；S&P 500 涵蓋 500 家大型企業，最常被當作美股大盤代表。","w":"全球股市"},{"c":"市場與指數","t":"概念股","e":"Thematic Stocks","d":"因為同一個產業趨勢或題材而被歸在一起的股票，例如 AI 伺服器、CoWoS。分類沒有官方標準，題材熱度也會變化。","w":"選單 → 概念股"}];
+
+/* ---------- 名詞解釋 ---------- */
+const GCATS=['全部','基本面','技術面','籌碼面','交易制度','市場與指數'];
+let glCat=store.get('tw_glcat')||'全部';if(!GCATS.includes(glCat))glCat='全部';
+$('glTabs').innerHTML=GCATS.map(c=>`<button class="chip" type="button" data-gc="${c}" aria-pressed="${c===glCat}">${c}</button>`).join('');
+function hl(s,q){const t=esc(s);if(!q)return t;const k=esc(q).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');return t.replace(new RegExp(k,'gi'),m=>`<mark>${m}</mark>`)}
+function renderGloss(){
+  const q=$('glQ').value.trim(),ql=q.toLowerCase();
+  const L=GLOSS.filter(g=>(glCat==='全部'||g.c===glCat)&&(!q||(g.t+g.e+g.d+g.c).toLowerCase().includes(ql)));
+  $('glCount').textContent=`${L.length} 個名詞`;
+  $('glList').innerHTML=L.length?L.map(g=>`<article class="gc"><span class="cat">${esc(g.c)}</span><h4>${hl(g.t,q)}<small>${hl(g.e,q)}</small></h4><p>${hl(g.d,q)}</p>${g.w?`<div class="wh">在 App 中：${esc(g.w)}</div>`:''}</article>`).join('')
+    :'<div class="empty" style="grid-column:1/-1">找不到符合的名詞</div>';
+}
+$('glTabs').addEventListener('click',e=>{const b=e.target.closest('[data-gc]');if(!b)return;glCat=b.dataset.gc;store.set('tw_glcat',glCat);
+  document.querySelectorAll('#glTabs .chip').forEach(x=>x.setAttribute('aria-pressed',x===b));renderGloss()});
+$('glQ').addEventListener('input',renderGloss);
+
 /* ---------- 營收圖 ---------- */
 const svg=$('revChart');
+/* 月營收：雲端/本機向 FinMind 取最多 6 年；否則用證交所累積的資料 */
+let revRange=+(store.get('tw_rev')||36),REVS={},revSel=null,RG=null,revRows=[];
+if(![12,36,60].includes(revRange))revRange=36;
+document.querySelectorAll('#revTabs .chip').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.rv===revRange));
+function sampleRev(s){const base=(s.revenue||[]).at(-1),r=rng([...s.code].reduce((a,c)=>a*13+c.charCodeAt(0),1)%2147483000+1),out=[];
+  if(!base||base.revenue==null)return[];let v=base.revenue;const d=new Date(base.ym+'-01T00:00:00Z');
+  for(let i=0;i<72;i++){const t=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()-i,1));out.unshift([t.toISOString().slice(0,7),i?Math.round(v):base.revenue]);v=v/(1+(r()-.4)*.08)}
+  return out.map((x,i)=>[x[0],x[1],i>=12?Math.round((x[1]/out[i-12][1]-1)*1e4)/100:null,i?Math.round((x[1]/out[i-1][1]-1)*1e4)/100:null]);}
+async function loadRev(s){
+  const code=s.code,c=REVS[code];
+  if(!c||Date.now()-c.at>6*36e5){
+    const src=apiSrc('revenue?code='+encodeURIComponent(code));
+    if(src){REVS[code]={at:Date.now(),rows:null};
+      try{const r=await fetch(src,{cache:'no-store'});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.status);REVS[code]={at:Date.now(),rows:j.rows||[]}}
+      catch(e){REVS[code]={at:Date.now()-6*36e5+120e3,rows:null,err:String(e.message||e)}}}
+    else if(!CLOUD&&!LIVE)REVS[code]={at:Date.now(),rows:sampleRev(s),sample:true};
+  }
+  if(code===cur){if(loadRev.last!==code){revSel=null;loadRev.last=code}drawRev()}
+}
+function revSeries(s){const c=REVS[s.code];
+  if(c&&c.rows&&c.rows.length)return c.rows.map(r=>({ym:r[0],revenue:r[1],yoy:r[2],mom:r[3]}));
+  return(s.revenue||[]).filter(x=>x.revenue!=null);}
 function drawRev(){
-  const s=DATA.stocks.find(x=>x.code===cur);const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
-  const d=(s?.revenue||[]).slice(-12).filter(x=>x.revenue!=null);
-  if(!d.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" opacity=".6" font-size="14">${hasData(s)?'這檔沒有月營收資料（金融業通常不公布）':'還沒有資料'}</text>`;return}
-  const nar=W<520,m={l:nar?46:52,r:nar?34:48,t:24,b:30},iw=W-m.l-m.r,ih=H-m.t-m.b;
+  const s=DATA.stocks.find(x=>x.code===cur);const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;RG=null;
+  const all=s?revSeries(s):[],d=all.slice(-revRange);revRows=d;const c=s&&REVS[s.code];
+  $('revNote').textContent=d.length?`${d[0].ym.replace('-','/')}–${d.at(-1).ym.replace('-','/')}，共 ${d.length} 個月${c&&c.sample?'（範例）':''}`:'';
+  if(!d.length){$('revInfo').innerHTML='';svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" opacity=".6" font-size="14">${c&&c.rows===null&&!c.err?'載入月營收中…':hasData(s)?'這檔沒有月營收資料（金融業通常不公布）':'還沒有資料'}</text>`;return}
+  const nar=W<520,m={l:nar?46:52,r:nar?38:48,t:24,b:30},iw=W-m.l-m.r,ih=H-m.t-m.b;
   const vals=d.map(x=>x.revenue/1e5),mx=Math.max(...vals)*1.12;           // 千元 → 億元
   const ys=d.map(x=>x.yoy).filter(x=>x!=null),ymn=Math.min(0,...ys),ymx=Math.max(5,...ys)*1.15;
-  const bw=iw/d.length,yb=v=>m.t+ih-v/mx*ih,yl=v=>m.t+ih-(v-ymn)/(ymx-ymn)*ih;
+  const bw=iw/d.length,yb=v=>m.t+ih-v/mx*ih,yl=v=>m.t+ih-(v-ymn)/(ymx-ymn)*ih,X=i=>m.l+i*bw+bw/2;
   let g='';
   for(let i=0;i<=4;i++){const v=mx*i/4,y=yb(v);g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y}" y2="${y}" stroke="var(--rule)"/>`;
     if(!nar||i%2===0)g+=`<text x="${m.l-6}" y="${y+4}" text-anchor="end" font-size="12" fill="var(--mut)">${nf(v,0)}</text>`;}
   for(let i=0;i<=2;i++){const v=ymn+(ymx-ymn)*i/2;g+=`<text x="${W-m.r+6}" y="${yl(v)+4}" font-size="12" fill="var(--up)">${nf(v,0)}%</text>`;}
-  d.forEach((x,i)=>{const v=x.revenue/1e5,y=yb(v),h=m.t+ih-y,bwid=Math.min(bw*.64,44),X=m.l+i*bw+(bw-bwid)/2;
-    g+=`<rect x="${X}" y="${y}" width="${bwid}" height="${h}" rx="2" fill="var(--teal)" opacity="${i===d.length-1?1:.55}"><title>${esc(x.ym)}：${nf(v,1)} 億元，年增 ${nf(x.yoy,1)}%</title></rect>`;
-    if(!nar||(d.length-1-i)%2===0)g+=`<text x="${m.l+i*bw+bw/2}" y="${H-10}" text-anchor="middle" font-size="12" fill="var(--mut)">${esc(nar?x.ym.slice(5):x.ym.slice(2).replace('-','/'))}</text>`;});
-  const pts=d.map((x,i)=>x.yoy==null?null:[m.l+i*bw+bw/2,yl(x.yoy)]).filter(Boolean);
-  if(pts.length>1)g+=`<polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="var(--up)" stroke-width="2"/>`;
-  pts.forEach(p=>g+=`<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="var(--bg)" stroke="var(--up)" stroke-width="2"/>`);
-  const lv=last(d);g+=`<text x="${m.l+(d.length-.5)*bw}" y="${yb(lv.revenue/1e5)-8}" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">${nf(lv.revenue/1e5,0)}</text>`;
-  svg.innerHTML=g;
+  const every=Math.max(1,Math.ceil(d.length/(nar?4:(d.length>24?8:12))));
+  d.forEach((x,i)=>{const v=x.revenue/1e5,y=yb(v),h=m.t+ih-y,bwid=Math.max(1.5,Math.min(bw*.68,44));
+    g+=`<rect x="${X(i)-bwid/2}" y="${y}" width="${bwid}" height="${h}" rx="${bw>8?2:0}" fill="var(--teal)" opacity="${i===d.length-1?1:.55}"/>`;
+    if((d.length-1-i)%every===0)g+=`<text x="${X(i)}" y="${H-10}" text-anchor="middle" font-size="12" fill="var(--mut)">${esc(d.length>12||nar?x.ym.slice(2).replace('-','/'):x.ym.slice(5)+'月')}</text>`;});
+  const pts=d.map((x,i)=>x.yoy==null?null:[X(i),yl(x.yoy)]).filter(Boolean);
+  if(pts.length>1)g+=`<polyline points="${pts.map(p=>p.map(n=>n.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="var(--up)" stroke-width="${d.length>24?1.5:2}"/>`;
+  if(d.length<=24)pts.forEach(p=>g+=`<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="var(--bg)" stroke="var(--up)" stroke-width="2"/>`);
+  g+='<g id="rxh"></g>';svg.innerHTML=g;RG={X,yb,m,H,xh:svg.querySelector('#rxh')};setRevSel(revSel??d.length-1);
 }
+function setRevSel(i,user){
+  if(!RG||!revRows.length)return;i=Math.max(0,Math.min(revRows.length-1,i));if(user)revSel=i===revRows.length-1?null:i;
+  const x=revRows[i],v=x.revenue/1e5;
+  RG.xh.innerHTML=`<line x1="${RG.X(i)}" x2="${RG.X(i)}" y1="${RG.m.t}" y2="${RG.H-RG.m.b}" stroke="var(--ink)" stroke-dasharray="3 3" opacity=".5"/>`;
+  $('revInfo').innerHTML=it2('月份',x.ym.replace('-','/'))+it2('營收',nf(v,1)+' 億')+it2('年增',x.yoy==null?'—':sgn(x.yoy)+nf(x.yoy)+'%',cls(x.yoy))+it2('月增',x.mom==null?'—':sgn(x.mom)+nf(x.mom)+'%',cls(x.mom));
+}
+function revPick(e){if(!RG||!revRows.length)return;const r=svg.getBoundingClientRect(),x=e.clientX-r.left;let bi=0,bd=1e9;
+  revRows.forEach((_,i)=>{const d=Math.abs(RG.X(i)-x);if(d<bd){bd=d;bi=i}});setRevSel(bi,true)}
+svg.addEventListener('pointerdown',revPick);
+svg.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'||e.buttons)revPick(e)});
+svg.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&revRows.length){revSel=null;setRevSel(revRows.length-1)}});
+$('revTabs').addEventListener('click',e=>{const b=e.target.closest('[data-rv]');if(!b)return;revRange=+b.dataset.rv;store.set('tw_rev',revRange);
+  document.querySelectorAll('#revTabs .chip').forEach(x=>x.setAttribute('aria-pressed',x===b));revSel=null;drawRev()});
 const ro=new ResizeObserver(drawRev);ro.observe(svg);
 
 /* ---------- 事件 ---------- */
