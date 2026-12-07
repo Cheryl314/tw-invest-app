@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>台股觀察站</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="台股觀察站">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#0b5d63">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400&family=Inter:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 冷靜、像央行公報的研究台，數字先行，不喧嘩
+   IDEA: 一份每天早上攤開的個股研究簡報：左邊自選清單，右邊是選中公司的單頁報告
+   PICTURE: 12 個月營收長條圖＋年增率線，佔第一屏主要位置
+   COLOUR and TYPE: 白底、墨色 #14161a、深青 #0b5d63；台股慣例紅漲綠跌；Libre Caslon 數字＋Inter/Noto Sans TC
+   LAYOUT: 頂部標題列，左欄自選清單，右側報告：價格與估值→營收圖→觀察重點→新聞與重大訊息 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e6ecec);--mut:light-dark(#5d646b,#93a1a3);--rule:light-dark(#dfe3e6,#24343a);--teal:light-dark(#0b5d63,#5fc2c9);--soft:light-dark(#eef5f5,#13222a);--up:light-dark(#c62828,#ff6b6b);--dn:light-dark(#1b7f3b,#4cc77a);--card:light-dark(#f7f9fa,#111c20)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+.num{font-family:"Libre Caslon Text",Georgia,serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.up{color:var(--up)}.dn{color:var(--dn)}.mut{color:var(--mut)}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.fig{position:relative;min-height:300px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;justify-content:space-between;padding:22px max(4vw,16px) 16px;border-bottom:1px solid var(--rule)}
+.top h1{margin:0;font:400 clamp(26px,3.4vw,36px)/1.1 "Libre Caslon Text","Noto Sans TC",serif}
+.top p{margin:4px 0 0;font-size:14px;color:var(--mut)}
+.load{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{min-height:44px;padding:0 16px;border:1px solid var(--teal);background:transparent;color:var(--teal);border-radius:6px;cursor:pointer;font-weight:500}
+.btn.solid{background:var(--teal);color:var(--bg)}
+a.btn{display:inline-flex;align-items:center;text-decoration:none}
+.tag{font-size:13px;padding:3px 8px;border-radius:4px;background:var(--soft);color:var(--teal)}
+</style>
+<header class="top">
+  <div>
+    <h1>台股觀察站</h1>
+    <p id="meta">範例資料：數字為示意，不是真實行情。載入 tw_invest.py 匯出的檔案後會換成真實資料。</p>
+  </div>
+  <div class="load">
+    <span class="tag" id="srcTag">範例資料</span>
+    <label class="btn solid" for="file" style="display:inline-flex;align-items:center">載入 dashboard_data.json</label>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+    <button class="btn" id="resetBtn" type="button">回到範例</button>
+    <button class="btn" id="refreshBtn" type="button" hidden>重新整理</button>
+  </div>
+</header>
+
+<style>
+.wrap{display:grid;grid-template-columns:260px minmax(0,1fr);max-width:1320px;margin:0 auto}
+.side{border-right:1px solid var(--rule);padding:16px 12px}
+.side h2{font-size:13px;font-weight:600;color:var(--mut);margin:4px 8px 10px}
+.wl{display:flex;flex-direction:column;gap:4px;list-style:none;margin:0;padding:0}
+.wl button{width:100%;display:grid;grid-template-columns:1fr auto;gap:2px 8px;text-align:left;padding:10px 12px;min-height:56px;border:0;border-radius:6px;background:transparent;cursor:pointer}
+.wl button:hover{background:var(--card)}
+.wl button[aria-current=true]{background:var(--soft);box-shadow:inset 3px 0 0 var(--teal)}
+.wl .nm{font-weight:600}.wl .cd{font-size:13px;color:var(--mut)}
+.wl .wp{text-align:right;font-size:17px}.wl .ch{text-align:right;font-size:13px}
+.wl li{position:relative}
+.wl button.sel{padding-right:38px}
+.wl .x{position:absolute;top:50%;right:4px;transform:translateY(-50%);width:32px;height:32px;border:0;border-radius:50%;background:transparent;color:var(--mut);cursor:pointer;font-size:18px;line-height:1;opacity:.35}
+.wl li:hover .x,.wl .x:focus-visible{opacity:1}.wl .x:hover{background:var(--rule);color:var(--ink)}
+@media(hover:none){.wl .x{opacity:.7}}
+.add{display:flex;gap:6px;margin:0 4px 12px}
+.add input{flex:1;min-height:44px;padding:0 12px;border:1px solid var(--rule);border-radius:6px;background:var(--bg);font-size:16px;letter-spacing:.05em}
+.add button{min-height:44px;padding:0 14px;border:0;border-radius:6px;background:var(--teal);color:var(--bg);font-weight:600;cursor:pointer}
+.add button:disabled{opacity:.5;cursor:wait}
+.hint{font-size:13px;color:var(--mut);margin:-6px 8px 10px;min-height:1.2em}
+.hint.bad{color:var(--up)}
+.cloudhelp{margin:0 4px 12px;padding:12px 14px;border:1px solid var(--teal);background:var(--soft);border-radius:8px;font-size:14px}
+.cloudhelp b{display:block;margin-bottom:4px}.cloudhelp ol{margin:4px 0 6px;padding-left:20px}.cloudhelp p{margin:0 0 8px}
+.cloudhelp .btn{min-height:40px;padding:0 12px;font-size:14px;text-decoration:none;display:inline-flex;align-items:center}
+.cloudhelp code{background:var(--bg);padding:1px 6px;border-radius:4px}
+@media(max-width:860px){.add{margin:0 0 6px}.hint{margin:0 0 6px}.wl .x{opacity:.7;top:16px}.wl li{flex-basis:170px}}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}.side{border-right:0;border-bottom:1px solid var(--rule);padding:10px 12px}.wl{flex-direction:row;overflow-x:auto;scroll-snap-type:x mandatory}.wl li{flex:0 0 170px;scroll-snap-align:start}.side h2{display:none}}
+</style>
+<div class="wrap">
+<aside class="side">
+  <h2>自選清單</h2>
+  <form class="add" id="addForm" autocomplete="off">
+    <input id="addCode" inputmode="text" maxlength="6" placeholder="輸入代碼，如 2603" aria-label="新增股票代碼">
+    <button id="addBtn" type="submit">新增</button>
+  </form>
+  <div class="hint" id="hint" role="status"></div>
+  <div class="cloudhelp" id="cloudHelp" hidden></div>
+  <ul class="wl" id="wl"></ul>
+</aside>
+
+<main>
+<style>
+.rep{padding:20px max(3vw,16px) 40px}
+.head{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:end;justify-content:space-between}
+.head h2{margin:0;font:600 clamp(24px,3vw,32px)/1.15 "Noto Sans TC",Inter,sans-serif}
+.head .sub{font-size:14px;color:var(--mut)}
+.px{font-size:clamp(34px,5vw,48px);line-height:1}
+.pxchg{font-size:17px;margin-left:8px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:8px;overflow:hidden;margin:18px 0}
+.kpi{background:var(--bg);padding:12px 14px}
+.kpi b{display:block;font-size:13px;font-weight:500;color:var(--mut)}
+.kpi .num{font-size:24px}
+.kpi small{display:block;font-size:13px;color:var(--mut)}
+@media(max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.sec{margin-top:26px}
+.sec h3{margin:0 0 10px;font-size:18px;font-weight:600}
+.sec h3 span{font-weight:400;font-size:14px;color:var(--mut);margin-left:8px}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--mut);margin-bottom:6px;flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+</style>
+<style>
+.nodata{display:none;margin-bottom:18px;padding:16px 18px;border:1px solid var(--teal);background:var(--soft);border-radius:8px}
+.nodata.on{display:block}
+.nodata b{display:block;font-size:17px;margin-bottom:4px}
+.nodata p{margin:0 0 10px;font-size:15px}
+.cmd{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.cmd code{flex:1 1 220px;padding:10px 12px;background:var(--bg);border:1px solid var(--rule);border-radius:6px;font:14px ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+</style>
+<div class="rep" id="rep">
+  <div class="nodata" id="nodata"></div>
+  <div class="head">
+    <div><h2 id="cName">—</h2><div class="sub" id="cSub"></div></div>
+    <div><span class="num px" id="cPx">—</span><span class="num pxchg" id="cChg"></span><div class="sub" id="cDate" style="text-align:right"></div></div>
+  </div>
+  <div class="kpis" id="kpis"></div>
+
+  <section class="sec">
+    <h3>月營收<span id="revNote"></span></h3>
+    <div class="legend"><span><i style="background:var(--teal)"></i>當月營收（億元）</span><span><i style="background:var(--up);height:3px;vertical-align:3px"></i>年增率 %</span></div>
+    <div class="fig"><svg id="revChart" role="img" aria-label="月營收長條圖與年增率"></svg></div>
+  </section>
+
+<style>
+.notes{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.notes li{padding:10px 14px;border-left:3px solid var(--rule);background:var(--card);border-radius:0 6px 6px 0}
+.notes li.pos{border-color:var(--up)}.notes li.neg{border-color:var(--dn)}
+.disc{font-size:13px;color:var(--mut);margin:8px 0 0}
+</style>
+  <section class="sec">
+    <h3>觀察重點<span>依規則自動產生</span></h3>
+    <ul class="notes" id="notes"></ul>
+    <p class="disc">這些是依數字套用的簡單規則，只是提醒你去看哪裡，不是投資建議。</p>
+  </section>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:28px}
+@media(max-width:1000px){.two{grid-template-columns:minmax(0,1fr)}}
+.tools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.chip{min-height:36px;padding:0 12px;border:1px solid var(--rule);background:transparent;border-radius:18px;cursor:pointer;font-size:14px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.search{flex:1 1 160px;min-height:36px;padding:0 12px;border:1px solid var(--rule);border-radius:18px;background:transparent;font-size:16px}
+.feed{list-style:none;margin:0;padding:0}
+.feed li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:4px 8px;padding:10px 0;border-bottom:1px solid var(--rule)}
+.dot{width:10px;height:10px;border-radius:50%;margin-top:7px;background:var(--rule)}
+.dot.pos{background:var(--up)}.dot.neg{background:var(--dn)}
+.feed a{color:var(--ink);text-decoration:none;font-weight:500}.feed a:hover{color:var(--teal);text-decoration:underline}
+.feed .m{grid-column:2;font-size:13px;color:var(--mut)}
+.feed.mat li{display:block;padding:10px 0;border-bottom:1px solid var(--rule)}
+.mat details summary{cursor:pointer;font-weight:500;list-style-position:outside}
+.mat .m{font-size:13px;color:var(--mut)}
+.mat p{font-size:14px;white-space:pre-wrap;margin:6px 0 0;color:var(--mut)}
+.empty{padding:16px;color:var(--mut);font-size:14px;background:var(--card);border-radius:6px}
+</style>
+  <div class="two sec">
+    <section>
+      <h3>新聞<span id="newsCount"></span></h3>
+      <div class="tools">
+        <button class="chip" data-f="all" aria-pressed="true">全部</button>
+        <button class="chip" data-f="pos" aria-pressed="false">偏正面</button>
+        <button class="chip" data-f="neg" aria-pressed="false">偏負面</button>
+        <input class="search" id="q" type="search" placeholder="搜尋標題或來源">
+      </div>
+      <ul class="feed" id="news"></ul>
+    </section>
+    <section>
+      <h3>重大訊息<span>公開資訊觀測站</span></h3>
+      <ul class="feed mat" id="mat"></ul>
+    </section>
+  </div>
+</div>
+</main>
+</div>
+
+<style>
+.foot{max-width:1320px;margin:0 auto;padding:16px max(3vw,16px) 32px;border-top:1px solid var(--rule);font-size:13px;color:var(--mut)}
+.foot details{margin-top:6px}.foot pre{background:var(--card);padding:12px;border-radius:6px;overflow-x:auto;font-size:13px}
+#err{color:var(--up);font-weight:500}
+</style>
+<footer class="foot">
+  <div id="err" role="alert"></div>
+  資料來源：證交所 OpenAPI（含公開資訊觀測站資料）、Google News RSS。盤後資料，非即時報價。紅色代表上漲，綠色代表下跌。
+  <details><summary>怎麼換成真實資料</summary>
+<pre>python tw_invest.py update      # 抓資料
+python tw_invest.py export      # 產生 dashboard_data.json
+→ 按上方「載入 dashboard_data.json」選檔案</pre></details>
+</footer>
+
+<script>
+{
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const nf=(v,d=2)=>v==null||isNaN(v)?'—':Number(v).toLocaleString('zh-TW',{minimumFractionDigits:d,maximumFractionDigits:d});
+const cls=v=>v>0?'up':v<0?'dn':'';
+const sgn=v=>v==null?'':(v>0?'+':'');
+
+/* ---------- 範例資料（示意） ---------- */
+function rng(seed){let s=seed;return()=>(s=(s*16807)%2147483647)/2147483647}
+function sample(){
+  const base=[
+    {code:'2330',short_name:'台積電',industry:'半導體業',close:1060,chg:10,pe:24.8,yld:1.7,pb:6.9,rev:2650,g:.32},
+    {code:'2317',short_name:'鴻海',industry:'其他電子業',close:212,chg:-3.5,pe:16.2,yld:2.6,pb:2.1,rev:6400,g:.15},
+    {code:'2454',short_name:'聯發科',industry:'半導體業',close:1385,chg:25,pe:21.4,yld:3.9,pb:5.6,rev:480,g:.08},
+    {code:'2412',short_name:'中華電',industry:'通信網路業',close:128.5,chg:0,pe:26.1,yld:3.8,pb:2.6,rev:190,g:.02},
+    {code:'2881',short_name:'富邦金',industry:'金融保險',close:92.3,chg:-0.8,pe:9.8,yld:4.6,pb:1.4,rev:0,g:0}];
+  const heads={pos:['營收創同期新高，法人上修目標價','擴產計畫加速，訂單能見度看好','外資連續買超，股價突破前高','新產品出貨強勁，第四季展望樂觀'],
+    neg:['匯率逆風，毛利率恐下滑','客戶拉貨放緩，月營收年減','外資調降評等，短線承壓'],
+    neu:['召開法說會說明未來布局','董事會通過資本支出案','參加國際展會展示新技術','公布股東會日期']};
+  const src=['經濟日報','工商時報','鉅亨網','中央社','MoneyDJ'];
+  return {generated_at:'範例',stocks:base.map((b,i)=>{
+    const r=rng(i*97+13),rev=[];
+    for(let m=0;m<13;m++){const d=new Date(2025,10+m,1);const ym=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+      const v=b.rev?b.rev*(1+b.g*m/12)*(0.88+r()*0.24)*1e5:null;const yoy=b.rev?(b.g*100*(0.6+r()*0.8)+(r()-.5)*10):null;
+      rev.push({ym,revenue:v,yoy,mom:b.rev?(r()-.45)*18:null})}
+    const news=[];for(let k=0;k<12;k++){const t=['pos','neg','neu','pos','neu'][(k+i)%5];const h=heads[t][k%heads[t].length];
+      const d=new Date(2026,11,4,17-k*2);news.push({title:b.short_name+h,link:'#',source:src[(k+i)%5],published:d.getFullYear()+'-12-'+String(d.getDate()).padStart(2,'0')+'T'+String(d.getHours()).padStart(2,'0')+':00',sentiment:t})}
+    return {code:b.code,company:{short_name:b.short_name,industry:b.industry,listed:'—'},
+      prices:[{date:'2026-12-03',close:b.close-b.chg*0.6},{date:'2026-12-04',close:b.close,change:b.chg}],
+      valuation:[{date:'2026-12-04',pe:b.pe,yield:b.yld,pb:b.pb}],
+      revenue:b.rev?rev.slice(1):[],
+      material:[{date:'2026-12-03',time:'17:30',subject:'公告本公司董事會決議資本預算案',detail:'範例內容：董事會核准資本預算，用於產能建置與研發。'},
+                {date:'2026-11-28',time:'14:05',subject:'代子公司公告取得機器設備',detail:'範例內容：子公司向供應商取得生產設備。'}],
+      news}})};
+}
+
+/* ---------- 狀態 ---------- */
+let DATA=sample(),cur=null,filt='all';
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const last=a=>a&&a.length?a[a.length-1]:null;
+const nameOf=s=>s.company?.short_name||s.company?.name||s.code;
+
+/* 模式：在本機用 `tw_invest.py serve` 開時可以直接抓資料（LIVE）；
+   其他地方（例如 claude.ai）只能記在這個瀏覽器，並給出要在電腦上執行的指令 */
+let LIVE=false,CLOUD=false,busy=false;
+/* 雲端模式（GitHub Pages）：從網址推出 GitHub 帳號與 repo，產生編輯清單的連結 */
+const GH=(()=>{const m=location.hostname.match(/^([^.]+)\.github\.io$/);const repo=location.pathname.split('/').filter(Boolean)[0];
+  return m&&repo?{owner:m[1],repo,edit:`https://github.com/${m[1]}/${repo}/edit/main/watchlist.txt`,actions:`https://github.com/${m[1]}/${repo}/actions/workflows/update.yml`}:null})();
+function cloudHelp(code,action){
+  const box=$('cloudHelp');const c=esc(code);
+  box.innerHTML=`<b>${action==='add'?'加入':'移除'} ${c}</b>
+    <ol><li>點下面按鈕開啟 GitHub 上的 watchlist.txt（需登入）</li>
+    <li>${action==='add'?`在最後新增一行 <code>${c}</code>`:`刪掉 <code>${c}</code> 那一行`}</li>
+    <li>按右上角「Commit changes」存檔</li></ol>
+    <p>存檔後 GitHub 會自動抓資料，約 2 分鐘後按「重新整理」。</p>
+    <div class="cmd">${GH?`<a class="btn solid" href="${esc(GH.edit)}" target="_blank" rel="noopener">開啟 watchlist.txt</a>`:''}
+    ${action==='add'?`<button class="btn" type="button" data-copy="${c}">複製代碼</button>`:''}
+    <button class="btn" type="button" data-close>關閉</button></div>`;
+  box.hidden=false;
+}
+const CODE_RE=/^[0-9A-Z]{4,6}$/;
+const OV_KEY='tw_overlay';
+const ov=()=>{try{return JSON.parse(store.get(OV_KEY))||{add:[],remove:[]}}catch(e){return{add:[],remove:[]}}};
+const blank=code=>({code,company:{},prices:[],valuation:[],revenue:[],material:[],news:[],pending:true});
+function applyOverlay(d){
+  if(LIVE||CLOUD)return d;
+  const o=ov(),have=new Set(d.stocks.map(s=>s.code));
+  const stocks=d.stocks.filter(s=>!o.remove.includes(s.code)).concat(o.add.filter(c=>!have.has(c)&&!o.remove.includes(c)).map(blank));
+  return {...d,stocks};
+}
+function saveOv(o){store.set(OV_KEY,JSON.stringify(o))}
+function hint(t,bad){$('hint').textContent=t;$('hint').className='hint'+(bad?' bad':'')}
+const hasData=s=>s&&(s.prices?.length||s.valuation?.length||s.revenue?.length||s.company?.name||s.company?.short_name);
+
+async function api(path,body){
+  const r=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j;
+}
+async function reloadLive(){useData(await api('/api/data'),'本機即時')}
+async function fetchCodes(codes){
+  if(busy)return;busy=true;$('addBtn').disabled=true;
+  hint(`正在抓 ${codes.join('、')} 的資料，約需 10–30 秒…`);
+  try{await api('/api/update',{codes});await reloadLive();hint(`${codes.join('、')} 更新完成`)}
+  catch(e){hint('抓取失敗：'+e.message,true)}
+  finally{busy=false;$('addBtn').disabled=false}
+}
+
+async function addCode(raw){
+  const code=raw.trim().toUpperCase();
+  if(!CODE_RE.test(code)){hint('代碼格式不對：請輸入 4–6 碼數字或英數，例如 2603、00878',true);return}
+  if(DATA.stocks.some(s=>s.code===code)){cur=code;renderStock();hint(`${code} 已經在清單裡`);return}
+  $('addCode').value='';
+  if(LIVE){
+    try{await api('/api/watch',{action:'add',codes:[code]});cur=code;await fetchCodes([code])}
+    catch(e){hint('新增失敗：'+e.message,true)}
+    return;
+  }
+  if(CLOUD){cloudHelp(code,'add');hint('');return}
+  const o=ov();o.remove=o.remove.filter(c=>c!==code);if(!o.add.includes(code))o.add.push(code);saveOv(o);
+  cur=code;useData(RAW,$('srcTag').textContent);hint(`已加入 ${code}，照右邊的說明抓資料`);
+}
+async function removeCode(code){
+  const s=DATA.stocks.find(x=>x.code===code);
+  if(LIVE){
+    try{await api('/api/watch',{action:'remove',codes:[code]});await reloadLive();hint(`已移除 ${code}`)}
+    catch(e){hint('移除失敗：'+e.message,true)}
+    return;
+  }
+  if(CLOUD){cloudHelp(code,'remove');return}
+  const o=ov();o.add=o.add.filter(c=>c!==code);if(!o.remove.includes(code))o.remove.push(code);saveOv(o);
+  useData(RAW,$('srcTag').textContent);hint(`已從這個瀏覽器的清單移除 ${nameOf(s||{code})}`);
+}
+
+function renderNoData(s){
+  const box=$('nodata');
+  if(!s&&CLOUD&&!RAW.generated_at){box.className='nodata on';box.innerHTML=`<b>還沒有資料</b><p>雲端還沒跑過第一次更新。到 GitHub 的 Actions 頁面按「Run workflow」，約 2 分鐘後回來按「重新整理」。</p>
+    ${GH?`<div class="cmd"><a class="btn solid" href="${esc(GH.actions)}" target="_blank" rel="noopener">開啟 Actions</a></div>`:''}`;return}
+  if(!s){box.className='nodata on';box.innerHTML='<b>清單是空的</b><p>在左邊輸入股票代碼開始追蹤。</p>';return}
+  if(hasData(s)){box.className='nodata';box.innerHTML='';return}
+  box.className='nodata on';
+  const c=esc(s.code);
+  if(CLOUD){
+    box.innerHTML=`<b>${c} 還沒有資料</b><p>雲端下一次更新時會抓這檔（修改清單後約 2 分鐘，平日每天傍晚也會自動更新）。一直沒有資料的話，可能是上櫃股票或代碼打錯，目前只支援上市。</p>
+      ${GH?`<div class="cmd"><a class="btn" href="${esc(GH.actions)}" target="_blank" rel="noopener">查看更新狀態</a></div>`:''}`;
+    return;
+  }
+  if(LIVE){
+    box.innerHTML=`<b>${c} 還沒有資料</b><p>按下面的按鈕去證交所抓。如果抓完還是空的，可能是上櫃股票或代碼打錯（目前只支援上市）。</p>
+      <div class="cmd"><button class="btn solid" type="button" data-fetch="${c}">立即抓取</button></div>`;
+  }else{
+    const PY=/Mac|iPhone|iPad|Linux/.test(navigator.platform||navigator.userAgent)?'python3':'py';const cmd=`${PY} tw_invest.py watch add ${s.code} --fetch`;
+    box.innerHTML=`<b>${c} 已加入，但這裡還沒有它的資料</b>
+      <p>這個頁面連不到證交所。在你電腦上程式所在的資料夾執行下面這行（會加入清單、抓資料並匯出），再按上方「載入 dashboard_data.json」。或改用 <code>${PY} tw_invest.py serve</code> 開本機看板，就能直接在網頁抓資料。</p>
+      <div class="cmd"><code id="cmdTxt">${esc(cmd)}</code><button class="btn" type="button" id="copyBtn">複製</button></div>`;
+  }
+}
+
+function renderList(){
+  $('wl').innerHTML=DATA.stocks.map(s=>{const p=last(s.prices)||{};return `<li><button class="sel" data-c="${esc(s.code)}" aria-current="${s.code===cur}">
+    <span class="nm">${esc(nameOf(s))}</span><span class="num wp">${hasData(s)?nf(p.close):'<span class="mut">待抓取</span>'}</span>
+    <span class="cd">${esc(s.code)}</span><span class="num ch ${cls(p.change)}">${p.change==null?'':sgn(p.change)+nf(p.change)}</span></button>
+    <button class="x" type="button" data-rm="${esc(s.code)}" aria-label="移除 ${esc(s.code)}" title="移除">×</button></li>`}).join('');
+}
+
+function renderStock(){
+  const s=DATA.stocks.find(x=>x.code===cur)||DATA.stocks[0];renderNoData(s);
+  if(!s){renderList();['cName','cSub','cPx','cChg','cDate','revNote'].forEach(i=>$(i).textContent='');$('kpis').innerHTML='';svg.innerHTML='';$('notes').innerHTML='';$('news').innerHTML='';$('mat').innerHTML='';$('newsCount').textContent='';return}
+  cur=s.code;store.set('tw_cur',cur);
+  const c=s.company||{},p=last(s.prices)||{},v=last(s.valuation)||{},r=last(s.revenue)||{};
+  $('cName').textContent=nameOf(s)===s.code?s.code:`${nameOf(s)}　${s.code}`;
+  $('cSub').textContent=[c.industry,c.chairman&&('董事長 '+c.chairman),c.listed&&c.listed!=='—'&&('上市 '+c.listed)].filter(Boolean).join('　·　');
+  $('cPx').textContent=p.close==null?'':nf(p.close);
+  const pct=p.change!=null&&p.close?p.change/(p.close-p.change)*100:null;
+  $('cChg').className='num pxchg '+cls(p.change);
+  $('cChg').textContent=p.change==null?'':`${sgn(p.change)}${nf(p.change)}（${sgn(pct)}${nf(pct)}%）`;
+  $('cDate').textContent=p.date?`收盤 ${p.date}`:'';
+  const k=[['本益比',nf(v.pe),v.pe>30?'偏高':v.pe&&v.pe<12?'偏低':''],['殖利率',v.yield==null?'—':nf(v.yield)+'%',v.yield>=4?'高殖利率':''],
+    ['股價淨值比',nf(v.pb),''],['最新月營收年增',r.yoy==null?'—':sgn(r.yoy)+nf(r.yoy,1)+'%',r.ym?r.ym:'']];
+  $('kpis').innerHTML=k.map(([a,b,d])=>`<div class="kpi"><b>${esc(a)}</b><span class="num">${esc(b)}</span><small>${esc(d)||'&nbsp;'}</small></div>`).join('');
+  $('revNote').textContent=s.revenue?.length?`最近 ${Math.min(12,s.revenue.length)} 個月`:'';
+  drawRev();renderNotes(s);renderNews();renderMat(s);renderList();
+}
+
+function renderNotes(s){
+  const v=last(s.valuation)||{},rv=(s.revenue||[]).slice(-12),n=s.news||[],out=[];
+  const r=last(rv);
+  if(r?.yoy!=null){if(r.yoy>=20)out.push(['pos',`月營收年增 ${nf(r.yoy,1)}%，成長動能強`]);else if(r.yoy<0)out.push(['neg',`月營收年減 ${nf(-r.yoy,1)}%，留意需求是否轉弱`]);}
+  if(rv.length>=3){const y=rv.slice(-3).map(x=>x.yoy).filter(x=>x!=null);if(y.length===3&&y[0]<y[1]&&y[1]<y[2])out.push(['pos','年增率連三個月走高']);if(y.length===3&&y[0]>y[1]&&y[1]>y[2])out.push(['neg','年增率連三個月走低']);}
+  if(v.pe>30)out.push(['neg',`本益比 ${nf(v.pe)}，評價偏高，成長要跟得上`]);else if(v.pe&&v.pe<12)out.push(['pos',`本益比 ${nf(v.pe)}，評價相對便宜，查一下原因`]);
+  if(v.yield>=4)out.push(['pos',`殖利率 ${nf(v.yield)}%，適合重視配息的配置`]);
+  if(n.length){const ps=n.filter(x=>x.sentiment==='pos').length,ng=n.filter(x=>x.sentiment==='neg').length;
+    out.push([ps>ng*1.5?'pos':ng>ps?'neg':'',`近期 ${n.length} 則新聞：偏正面 ${ps}、偏負面 ${ng}`]);}
+  if(s.material?.length)out.push(['',`最近一則重大訊息（${s.material[0].date}）：${s.material[0].subject}`]);
+  $('notes').innerHTML=out.length?out.map(([c,t])=>`<li class="${c}">${esc(t)}</li>`).join(''):'<li>資料不足，先執行 update 累積幾天資料。</li>';
+}
+
+function renderNews(){
+  const s=DATA.stocks.find(x=>x.code===cur);const q=$('q').value.trim().toLowerCase();
+  const all=s?.news||[];const list=all.filter(x=>(filt==='all'||x.sentiment===filt)&&(!q||(x.title+x.source).toLowerCase().includes(q)));
+  $('newsCount').textContent=`${list.length} / ${all.length} 則`;
+  $('news').innerHTML=list.length?list.map(x=>{const ok=/^https?:\/\//.test(x.link||'');return `<li><span class="dot ${esc(x.sentiment)}"></span>
+    ${ok?`<a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.title)}</a>`:`<span>${esc(x.title)}</span>`}
+    <span class="m">${esc(x.source)}　${esc((x.published||'').replace('T',' ').slice(0,16))}</span></li>`}).join(''):'<li class="empty">沒有符合的新聞</li>';
+}
+
+function renderMat(s){
+  const m=s.material||[];
+  $('mat').innerHTML=m.length?m.slice(0,12).map(x=>`<li><details><summary>${esc(x.subject)}</summary><p>${esc(x.detail)}</p></details>
+    <div class="m num">${esc(x.date)} ${esc(x.time)}</div></li>`).join(''):'<li class="empty">近期沒有重大訊息</li>';
+}
+
+/* ---------- 營收圖 ---------- */
+const svg=$('revChart');
+function drawRev(){
+  const s=DATA.stocks.find(x=>x.code===cur);const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+  const d=(s?.revenue||[]).slice(-12).filter(x=>x.revenue!=null);
+  if(!d.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" opacity=".6" font-size="14">${hasData(s)?'這檔沒有月營收資料（金融業通常不公布）':'還沒有資料'}</text>`;return}
+  const nar=W<520,m={l:nar?46:52,r:nar?34:48,t:24,b:30},iw=W-m.l-m.r,ih=H-m.t-m.b;
+  const vals=d.map(x=>x.revenue/1e5),mx=Math.max(...vals)*1.12;           // 千元 → 億元
+  const ys=d.map(x=>x.yoy).filter(x=>x!=null),ymn=Math.min(0,...ys),ymx=Math.max(5,...ys)*1.15;
+  const bw=iw/d.length,yb=v=>m.t+ih-v/mx*ih,yl=v=>m.t+ih-(v-ymn)/(ymx-ymn)*ih;
+  let g='';
+  for(let i=0;i<=4;i++){const v=mx*i/4,y=yb(v);g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y}" y2="${y}" stroke="var(--rule)"/>`;
+    if(!nar||i%2===0)g+=`<text x="${m.l-6}" y="${y+4}" text-anchor="end" font-size="12" fill="var(--mut)">${nf(v,0)}</text>`;}
+  for(let i=0;i<=2;i++){const v=ymn+(ymx-ymn)*i/2;g+=`<text x="${W-m.r+6}" y="${yl(v)+4}" font-size="12" fill="var(--up)">${nf(v,0)}%</text>`;}
+  d.forEach((x,i)=>{const v=x.revenue/1e5,y=yb(v),h=m.t+ih-y,bwid=Math.min(bw*.64,44),X=m.l+i*bw+(bw-bwid)/2;
+    g+=`<rect x="${X}" y="${y}" width="${bwid}" height="${h}" rx="2" fill="var(--teal)" opacity="${i===d.length-1?1:.55}"><title>${esc(x.ym)}：${nf(v,1)} 億元，年增 ${nf(x.yoy,1)}%</title></rect>`;
+    if(!nar||(d.length-1-i)%2===0)g+=`<text x="${m.l+i*bw+bw/2}" y="${H-10}" text-anchor="middle" font-size="12" fill="var(--mut)">${esc(nar?x.ym.slice(5):x.ym.slice(2).replace('-','/'))}</text>`;});
+  const pts=d.map((x,i)=>x.yoy==null?null:[m.l+i*bw+bw/2,yl(x.yoy)]).filter(Boolean);
+  if(pts.length>1)g+=`<polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="var(--up)" stroke-width="2"/>`;
+  pts.forEach(p=>g+=`<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="var(--bg)" stroke="var(--up)" stroke-width="2"/>`);
+  const lv=last(d);g+=`<text x="${m.l+(d.length-.5)*bw}" y="${yb(lv.revenue/1e5)-8}" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">${nf(lv.revenue/1e5,0)}</text>`;
+  svg.innerHTML=g;
+}
+const ro=new ResizeObserver(drawRev);ro.observe(svg);
+
+/* ---------- 事件 ---------- */
+$('wl').addEventListener('click',e=>{
+  const rm=e.target.closest('button[data-rm]');if(rm){removeCode(rm.dataset.rm);return}
+  const b=e.target.closest('button[data-c]');if(b){cur=b.dataset.c;renderStock()}});
+$('addForm').addEventListener('submit',e=>{e.preventDefault();addCode($('addCode').value)});
+$('addCode').addEventListener('input',e=>{const v=e.target.value.toUpperCase().replace(/[^0-9A-Z]/g,'');if(v!==e.target.value)e.target.value=v});
+$('nodata').addEventListener('click',e=>{
+  const f=e.target.closest('[data-fetch]');if(f){fetchCodes([f.dataset.fetch]);return}
+  if(e.target.id==='copyBtn'){const t=$('cmdTxt').textContent;
+    navigator.clipboard?.writeText(t).then(()=>{e.target.textContent='已複製'},()=>{e.target.textContent='請手動選取複製'})}});
+document.querySelectorAll('.chip').forEach(b=>b.addEventListener('click',()=>{filt=b.dataset.f;document.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',x===b));renderNews()}));
+$('q').addEventListener('input',renderNews);
+let RAW=DATA;
+function useData(d,label){
+  if(!d||!Array.isArray(d.stocks))throw new Error('檔案格式不對：找不到 stocks');
+  RAW=d;
+  if(!LIVE&&!CLOUD){ // 載入的檔案已經有的代碼，就不必再記在「待抓取」
+    const o=ov(),have=new Set(d.stocks.filter(hasData).map(s=>s.code));o.add=o.add.filter(c=>!have.has(c));saveOv(o);}
+  DATA=applyOverlay(d);$('srcTag').textContent=label;$('err').textContent='';
+  $('meta').textContent=label==='範例資料'?'範例資料：數字為示意，不是真實行情。載入 tw_invest.py 匯出的檔案後會換成真實資料。'
+    :`資料時間 ${String(d.generated_at||'').replace('T',' ')}　·　${DATA.stocks.length} 檔${LIVE?'　·　本機模式：新增代碼會自動抓資料':CLOUD?'　·　雲端自動更新':''}`;
+  if(DATA.stocks.length&&!DATA.stocks.some(s=>s.code===cur))cur=DATA.stocks[0].code;renderStock();
+}
+$('file').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{useData(JSON.parse(t),'真實資料');try{sessionStorage.setItem('tw_data',t)}catch(x){}}).catch(x=>{$('err').textContent='無法讀取：'+x.message});e.target.value=''});
+$('resetBtn').addEventListener('click',()=>{try{sessionStorage.removeItem('tw_data')}catch(x){}useData(sample(),'範例資料')});
+
+cur=store.get('tw_cur');
+async function loadCloud(){
+  const r=await fetch('data.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);
+  const d=await r.json();if(!d||!Array.isArray(d.stocks))throw new Error('bad');useData(d,'雲端資料');
+}
+function chrome(){ // 本機/雲端模式：隱藏載入、範例按鈕，顯示重新整理
+  $('resetBtn').style.display='none';document.querySelector('label[for=file]').style.display='none';$('refreshBtn').hidden=false;
+}
+$('refreshBtn').addEventListener('click',async()=>{const b=$('refreshBtn');b.disabled=true;b.textContent='更新中…';
+  try{LIVE?await reloadLive():await loadCloud();hint('已更新')}catch(e){hint('更新失敗：'+e.message,true)}
+  finally{b.disabled=false;b.textContent='重新整理'}});
+$('cloudHelp').addEventListener('click',e=>{
+  if(e.target.closest('[data-close]'))$('cloudHelp').hidden=true;
+  const c=e.target.closest('[data-copy]');if(c)navigator.clipboard?.writeText(c.dataset.copy).then(()=>{c.textContent='已複製'},()=>{});});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&CLOUD)loadCloud().catch(()=>{})});
+(async()=>{
+  if(GH&&'serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js')}catch(x){}}
+  if(GH||location.protocol==='https:'&&!/claude/.test(location.hostname)){
+    try{CLOUD=true;await loadCloud();chrome();return}catch(x){CLOUD=false}
+  }
+  if(/^(127\.0\.0\.1|localhost)$/.test(location.hostname)){
+    try{LIVE=true;await reloadLive();chrome();return}
+    catch(x){LIVE=false}
+  }
+  let saved=null;try{saved=sessionStorage.getItem('tw_data')}catch(x){}
+  try{saved?useData(JSON.parse(saved),'真實資料'):useData(DATA,'範例資料')}catch(x){useData(sample(),'範例資料')}
+})();
+}
+</script>
+</body>
+</html>
