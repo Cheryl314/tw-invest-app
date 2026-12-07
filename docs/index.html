@@ -958,7 +958,7 @@ function sampleHolders(){
   return out;
 }
 async function getChips(code){
-  const c=CHIPS[code];if(c&&Date.now()-c.at<30*60e3)return c.d;
+  const c=CHIPS[code];if(c&&Date.now()-c.at<(c.d.errors&&c.d.errors.length?2*60e3:30*60e3))return c.d;
   const src=apiSrc('chips?code='+encodeURIComponent(code));let d;
   if(src){const r=await fetch(src,{cache:'no-store'});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'籌碼資料讀取失敗（'+r.status+'）');d=j}
   else if(!CLOUD&&!LIVE)d=sampleChips(code);
@@ -975,9 +975,11 @@ async function getHolders(){
 const cell=(k,v,c='',s='')=>`<div><b>${esc(k)}</b><span class="num ${c}">${esc(v)}</span>${s?`<small>${esc(s)}</small>`:''}</div>`;
 const sum=(a,n,i)=>a.slice(-n).reduce((t,r)=>t+(r[i]||0),0);
 
+function chipErr(d,what){const e=(d.errors||[]).join('；');if(!e)return null;
+  return /upper limit|上限/i.test(e)?`${what}暫時讀不到：FinMind 查詢次數已達上限。請在 Cloudflare Worker 設定 FINMIND_TOKEN（README 有步驟），設定後約 2 分鐘生效。`:`${what}暫時讀不到：${e}`}
 function buildChipView(tab,d,code){
   if(tab==='inst'){
-    const R=(d.inst||[]).slice(-20);if(!R.length)return{empty:'沒有三大法人資料（可能是 ETF 或上櫃股票資料尚未提供）'};
+    const R=(d.inst||[]).slice(-20);if(!R.length)return{empty:chipErr(d,'三大法人資料')||'這檔股票沒有三大法人買賣超資料'};
     const L=R.at(-1),tot=r=>r[1]+r[2]+r[3],all=d.inst;
     return{type:'bar',x:R.map(r=>r[0]),bars:R.map(tot),
       sum:cell('外資',fz(L[1])+' 張',cls(L[1]),'5日 '+fz(sum(all,5,1)))+cell('投信',fz(L[2])+' 張',cls(L[2]),'5日 '+fz(sum(all,5,2)))
@@ -986,7 +988,7 @@ function buildChipView(tab,d,code){
       legend:'<span>每日三大法人合計買賣超（張），紅色買超、綠色賣超</span>'};
   }
   if(tab==='margin'){
-    const R=(d.margin||[]).slice(-60);if(!R.length)return{empty:'沒有融資融券資料（這檔可能不能信用交易）'};
+    const R=(d.margin||[]).slice(-60);if(!R.length)return{empty:chipErr(d,'融資融券資料')||'沒有融資融券資料（這檔可能不能信用交易）'};
     const L=R.at(-1),ratio=L[1]?L[2]/L[1]*100:null,c20=R.length>20?L[1]-R.at(-21)[1]:null;
     return{type:'lines',x:R.map(r=>r[0]),lines:[{vals:R.map(r=>r[1]),color:'var(--teal)',label:'融資餘額'},{vals:R.map(r=>r[2]),color:AVG_C,label:'融券餘額'}],
       sum:cell('融資餘額',Math.round(L[1]).toLocaleString('zh-TW')+' 張','',`今日 ${fz(L[3])}`)+cell('融券餘額',Math.round(L[2]).toLocaleString('zh-TW')+' 張','',`今日 ${fz(L[4])}`)
@@ -1033,14 +1035,16 @@ async function updateChips(){
   const s=DATA.stocks.find(x=>x.code===cur),tok=++chipTok,msg=$('chipMsg');
   if(!s){chipView=null;$('chipChart').innerHTML='';$('chipSum').innerHTML='';$('chipInfo').innerHTML='';$('chipLegend').innerHTML='';return}
   const key=s.code+'|'+chipTab;
+  $('chipNote').textContent=chipTab==='holders'?'集保結算所，每週更新':'FinMind，盤後更新';
   try{
     if(!(chipTab==='holders'?HOLD:CHIPS[s.code])){msg.textContent='載入籌碼資料中…';msg.hidden=false}
     const d=chipTab==='holders'?await getHolders():await getChips(s.code);if(tok!==chipTok)return;
+    $('chipNote').textContent=chipTab==='holders'?'集保結算所，每週更新':'FinMind，盤後更新';
     const v=buildChipView(chipTab,d,s.code);v.key=key;if(!chipView||chipView.key!==key)chipSel=null;chipView=v;
     if(v.empty){$('chipChart').innerHTML='';$('chipSum').innerHTML='';$('chipInfo').innerHTML='';$('chipLegend').innerHTML='';msg.textContent=v.empty;msg.hidden=false;return}
     msg.hidden=true;$('chipSum').innerHTML=v.sum;
-    $('chipLegend').innerHTML=v.legend+(d.sample?'<span>範例資料（示意）</span>':'')+(d.errors&&d.errors.length?`<span>部分資料讀取失敗：${esc(d.errors.join('；'))}</span>`:'');
-    $('chipNote').textContent=chipTab==='holders'?'集保結算所，每週更新':'FinMind，盤後更新';drawChipChart();
+    $('chipLegend').innerHTML=v.legend+(d.sample?'<span>範例資料（示意）</span>':'')+(chipTab!=='holders'&&d.errors&&d.errors.length?`<span>${esc(chipErr(d,'部分籌碼資料'))}</span>`:'');
+    drawChipChart();
   }catch(e){if(tok!==chipTok)return;chipView=null;$('chipChart').innerHTML='';$('chipSum').innerHTML='';$('chipInfo').innerHTML='';$('chipLegend').innerHTML='';msg.textContent=e.message;msg.hidden=false}
 }
 const roChip=new ResizeObserver(drawChipChart);roChip.observe($('chipChart'));
