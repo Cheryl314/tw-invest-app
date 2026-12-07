@@ -21,6 +21,8 @@ tw_invest.py — 個人用台股資料蒐集工具（只用 Python 內建模組�
   python tw_invest.py watch add 2603 --fetch # 加入並立刻抓資料、匯出
   python tw_invest.py watch remove 3008      # 移出自選
   python tw_invest.py watch list
+  python tw_invest.py quote 2330 6488       # 查即時股價（盤中）
+  python tw_invest.py snapshot               # 匯出全市場快照 docs/market.json
   python tw_invest.py serve                  # 開本機看板 http://127.0.0.1:8765/
                                              # 可直接在網頁新增/移除股票並抓資料
 
@@ -538,6 +540,105 @@ def cmd_watch(args):
             print("提示：加上 --fetch 會順便抓資料並匯出，或另外執行 update")
 
 
+# ---------------------------------------------------------------- 全市場快照
+def build_snapshot():
+    """所有上市股票/ETF 的最新一筆資料（不存資料庫），讓 App 新增任何代碼都有基本面。"""
+    snap = {}
+
+    def ent(code):
+        return snap.setdefault(code, {})
+
+    for r in get_json(ENDPOINTS["prices"]):
+        code = pick(r, "Code", "證券代號")
+        if not code:
+            continue
+        e = ent(code)
+        e["n"] = pick(r, "Name", "證券名稱")
+        e["d"] = roc_to_iso(pick(r, "Date", "日期"))
+        e["c"] = num(pick(r, "ClosingPrice", "收盤價"))
+        e["ch"] = num(pick(r, "Change", "漲跌價差"))
+    for r in get_json(ENDPOINTS["valuation"]):
+        code = pick(r, "Code", "證券代號")
+        if code:
+            e = ent(code)
+            e["pe"] = num(pick(r, "PEratio", "本益比"))
+            e["y"] = num(pick(r, "DividendYield", "殖利率(%)", "殖利率"))
+            e["pb"] = num(pick(r, "PBratio", "股價淨值比"))
+    for r in get_json(ENDPOINTS["profile"]):
+        code = pick(r, "公司代號")
+        if code:
+            e = ent(code)
+            e["n"] = pick(r, "公司簡稱") or e.get("n")
+            ind = pick(r, "產業別") or ""
+            e["i"] = INDUSTRY.get(ind, ind)
+    for r in get_json(ENDPOINTS["revenue"]):
+        code = pick(r, "公司代號")
+        if code:
+            e = ent(code)
+            e["ym"] = roc_to_iso(pick(r, "資料年月"))
+            e["rv"] = num(pick(r, "營業收入-當月營收", "當月營收"))
+            e["yoy"] = num(pick(r, "營業收入-去年同月增減(%)", "去年同月增減"))
+            e["mom"] = num(pick(r, "營業收入-上月比較增減(%)", "上月比較增減"))
+    # 拿掉空值縮小檔案
+    snap = {k: {kk: vv for kk, vv in v.items() if vv is not None} for k, v in snap.items()}
+    return {"generated_at": datetime.now().isoformat(timespec="seconds"), "stocks": snap}
+
+
+def cmd_snapshot(args):
+    out = build_snapshot()
+    path = BASE_DIR / args.out
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print(f"全市場快照 {len(out['stocks'])} 檔 → {path}")
+
+
+# ---------------------------------------------------------------- 即時報價
+def _first(s):
+    return num(str(s).split("_")[0]) if s else None
+
+
+def realtime_quotes(codes):
+    """向證交所即時報價系統查詢（上市、上櫃都試），盤中約有數秒延遲。"""
+    codes = [c for c in codes if CODE_RE.match(c)][:60]
+    if not codes:
+        return {}
+    ex = "|".join(f"{m}_{c}.tw" for c in codes for m in ("tse", "otc"))
+    url = ("https://mis.twse.com.tw/stock/api/getStockInfo.jsp?"
+           + urllib.parse.urlencode({"ex_ch": ex, "json": 1, "delay": 0,
+                                     "_": int(time.time() * 1000)}))
+    data = json.loads(http_get(url).decode("utf-8"))
+    out = {}
+    for m in data.get("msgArray", []):
+        code = str(m.get("c", "")).strip()
+        if not code or code in out:
+            continue
+        z = num(m.get("z"))
+        z = z if z and z > 0 else None
+        last = z or _first(m.get("b")) or _first(m.get("a"))
+        prev = num(m.get("y"))
+        d = m.get("d") or ""
+        out[code] = {
+            "name": m.get("n", ""), "ex": m.get("ex", ""), "price": last, "prev": prev,
+            "change": round(last - prev, 2) if last and prev else None,
+            "open": num(m.get("o")), "high": num(m.get("h")), "low": num(m.get("l")),
+            "volume": num(m.get("v")), "time": m.get("t", ""),
+            "date": f"{d[:4]}-{d[4:6]}-{d[6:8]}" if len(d) == 8 else "",
+            "traded": z is not None,
+        }
+    return out
+
+
+def cmd_quote(args):
+    q = realtime_quotes([c.upper() for c in args.codes])
+    for c in args.codes:
+        x = q.get(c.upper())
+        if not x:
+            print(f"{c}：查無即時報價")
+            continue
+        print(f"{c} {x['name']}  {fmt(x['price'])}  {'+' if (x['change'] or 0) > 0 else ''}"
+              f"{fmt(x['change'])}  {x['time']}{'' if x['traded'] else '（買賣報價）'}")
+
+
 # ---------------------------------------------------------------- 本機網站
 def cmd_serve(args):
     """在本機開網站：http://127.0.0.1:<port>/
@@ -580,6 +681,14 @@ def cmd_serve(args):
                 return self._send(200, page.read_bytes(), "text/html; charset=utf-8")
             if self.path == "/api/data":
                 return self._send(200, build_export())
+            if self.path.startswith("/api/quote"):
+                qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+                codes = [c.strip().upper() for c in ",".join(qs.get("codes", [])).split(",")]
+                try:
+                    return self._send(200, {"fetched_at": datetime.now().isoformat(),
+                                            "quotes": realtime_quotes(codes)})
+                except Exception as e:  # noqa: BLE001
+                    return self._send(502, {"error": str(e)})
             name = self.path.lstrip("/")
             f = docs / name
             if (re.fullmatch(r"[\w.-]+", name) and f.suffix in static_types
@@ -646,6 +755,12 @@ def main():
     w.add_argument("--fetch", action="store_true", help="新增後立刻抓資料並匯出 JSON")
     w.add_argument("--skip-news", action="store_true")
     w.set_defaults(func=cmd_watch)
+    sn = sub.add_parser("snapshot", help="匯出全市場最新資料（給 App 新增任何代碼用）")
+    sn.add_argument("--out", default="docs/market.json")
+    sn.set_defaults(func=cmd_snapshot)
+    q = sub.add_parser("quote", help="查即時股價")
+    q.add_argument("codes", nargs="+")
+    q.set_defaults(func=cmd_quote)
     s = sub.add_parser("serve", help="在本機開看板網站，可直接在網頁新增股票")
     s.add_argument("--port", type=int, default=8765)
     s.set_defaults(func=cmd_serve)
