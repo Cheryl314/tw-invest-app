@@ -1,5 +1,5 @@
 // 離線快取：有網路時抓最新的，沒網路時顯示上次的資料
-const CACHE = 'tw-invest-v4';
+const CACHE = 'tw-invest-v5';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
