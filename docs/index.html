@@ -400,13 +400,24 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .gc p{margin:6px 0 0;font-size:15px;line-height:1.6}
 .gc .wh{margin-top:6px;font-size:13px;color:var(--mut)}
 .gc mark{background:color-mix(in srgb,var(--teal) 22%,transparent);color:inherit;border-radius:2px}
+.glweb{border:1px solid var(--teal);background:var(--soft);border-radius:8px;padding:14px 16px;margin:14px 0}
+.glweb[hidden]{display:none}
+.glweb h3{margin:0 0 8px;font-size:16px}
+.glweb .wk h4{margin:0 0 4px;font-size:17px}
+.glweb .wk p{margin:0 0 6px;font-size:15px;line-height:1.7;white-space:pre-line}
+.glweb .src{font-size:13px;color:var(--mut)}
+.glweb .src a{color:var(--teal)}
+.glweb .links{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.glweb .links a{min-height:36px;padding:0 12px;border:1px solid var(--teal);border-radius:18px;display:inline-flex;align-items:center;color:var(--teal);text-decoration:none;font-size:14px;background:var(--bg)}
+.glweb .feed{margin-top:6px}
 .glsearch{width:100%;max-width:520px;min-height:44px;padding:0 14px;border:1px solid var(--rule);border-radius:22px;background:transparent;font-size:16px;margin-bottom:10px}
 </style>
 <section class="view" id="vGloss" hidden aria-label="名詞解釋">
-  <input class="glsearch" id="glQ" type="search" placeholder="搜尋名詞，例如：本益比、融資、K 線" aria-label="搜尋名詞">
+  <input class="glsearch" id="glQ" type="search" placeholder="搜尋任何名詞，例如：庫藏股、可轉債、本益比" aria-label="搜尋名詞">
   <div class="tools" id="glTabs"></div>
   <p class="vnote" id="glCount"></p>
   <div class="gl" id="glList"></div>
+  <section class="glweb" id="glWeb" hidden aria-live="polite"></section>
   <p class="vnote">名詞解釋為一般性說明，交易規則以證交所、櫃買中心最新公告為準，不構成投資建議。</p>
 </section>
 <section class="view" id="vComp" hidden aria-label="企業新聞">
@@ -1204,12 +1215,35 @@ function renderGloss(){
   const q=$('glQ').value.trim(),ql=q.toLowerCase();
   const L=GLOSS.filter(g=>(glCat==='全部'||g.c===glCat)&&(!q||(g.t+g.e+g.d+g.c).toLowerCase().includes(ql)));
   $('glCount').textContent=`${L.length} 個名詞`;
+  $('glCount').textContent=q?`內建名詞庫：${L.length} 個符合${q.length>=2?'；下方另有網路上的解釋':''}`:`${L.length} 個名詞`;
   $('glList').innerHTML=L.length?L.map(g=>`<article class="gc"><span class="cat">${esc(g.c)}</span><h4>${hl(g.t,q)}<small>${hl(g.e,q)}</small></h4><p>${hl(g.d,q)}</p>${g.w?`<div class="wh">在 App 中：${esc(g.w)}</div>`:''}</article>`).join('')
-    :'<div class="empty" style="grid-column:1/-1">找不到符合的名詞</div>';
+    :'<div class="empty" style="grid-column:1/-1">內建名詞庫沒有「'+esc(q)+'」，請看下方網路上的解釋</div>';
 }
 $('glTabs').addEventListener('click',e=>{const b=e.target.closest('[data-gc]');if(!b)return;glCat=b.dataset.gc;store.set('tw_glcat',glCat);
   document.querySelectorAll('#glTabs .chip').forEach(x=>x.setAttribute('aria-pressed',x===b));renderGloss()});
-$('glQ').addEventListener('input',renderGloss);
+$('glQ').addEventListener('input',()=>{renderGloss();clearTimeout(glT);glT=setTimeout(webDefine,700)});
+$('glQ').addEventListener('keydown',e=>{if(e.key==='Enter'){clearTimeout(glT);webDefine()}});
+
+/* 網路上的解釋：維基百科摘要＋相關新聞＋外部搜尋連結 */
+let glT=null,glTok=0;const DEFS={};
+async function webDefine(){
+  const q=$('glQ').value.trim(),box=$('glWeb'),tok=++glTok;
+  if(q.length<2){box.hidden=true;return}
+  const links=`<div class="links"><a href="https://www.google.com/search?q=${encodeURIComponent(q+' 股票 意思')}" target="_blank" rel="noopener">Google 搜尋「${esc(q)}」</a>
+    <a href="https://zh.wikipedia.org/w/index.php?search=${encodeURIComponent(q)}&variant=zh-tw" target="_blank" rel="noopener">維基百科搜尋</a></div>`;
+  const src=apiSrc('define?q='+encodeURIComponent(q));
+  box.hidden=false;
+  if(!src){box.innerHTML=`<h3>網路上的解釋</h3><p class="src">${!CLOUD&&!LIVE?'這裡是預覽版，無法連網查詢；':'設定即時報價 Worker 後可以直接在這裡顯示網路解釋；'}可以先用下方連結搜尋。</p>`+links;return}
+  box.innerHTML=`<h3>網路上的解釋</h3><p class="src">查詢「${esc(q)}」中…</p>`;
+  try{
+    const d=DEFS[q]||await fetch(src).then(r=>r.json());DEFS[q]=d;if(tok!==glTok)return;
+    const wk=d.wiki?`<div class="wk"><h4>${esc(d.wiki.title)}</h4><p>${esc(d.wiki.extract)}</p>
+      <div class="src">來源：維基百科（CC BY-SA）${/^https?:/.test(d.wiki.url)?`　<a href="${esc(d.wiki.url)}" target="_blank" rel="noopener">閱讀全文</a>`:''}${d.wiki.title!==q?'　・顯示最接近的條目':''}</div></div>`
+      :`<p class="src">維基百科沒有找到「${esc(q)}」的條目${d.error?'（'+esc(d.error)+'）':''}。</p>`;
+    box.innerHTML=`<h3>網路上的解釋</h3>${wk}<h3 style="margin-top:14px">相關新聞</h3><ul class="feed" id="glNews"><li class="empty">載入中…</li></ul>`+links;
+    getNews(q).then(n=>{if(tok===glTok)$('glNews').innerHTML=feedHTML(n.slice(0,4))}).catch(()=>{if(tok===glTok)$('glNews').innerHTML='<li class="empty">目前讀不到相關新聞</li>'});
+  }catch(e){if(tok===glTok)box.innerHTML=`<h3>網路上的解釋</h3><p class="src">查詢失敗：${esc(e.message)}</p>`+links}
+}
 
 /* ---------- 營收圖 ---------- */
 const svg=$('revChart');
