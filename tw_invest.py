@@ -706,6 +706,24 @@ def chips_data(code):
     return out
 
 
+def revenue_data(code):
+    """近 6 年月營收：[年月, 營收(千元), 年增%, 月增%]"""
+    if not CODE_RE.match(code):
+        raise ValueError("code 參數格式：2330")
+    m = {}
+    for x in finmind("TaiwanStockMonthRevenue", code, 6 * 366 + 60):
+        if x.get("revenue_year") and x.get("revenue_month"):
+            m[f"{x['revenue_year']}-{int(x['revenue_month']):02d}"] = (x.get("revenue") or 0) / 1000
+    rows = []
+    for k in sorted(m):
+        y, mo = map(int, k.split("-"))
+        ly = m.get(f"{y - 1}-{mo:02d}")
+        pm = m.get(f"{y - 1}-12" if mo == 1 else f"{y}-{mo - 1:02d}")
+        rows.append([k, round(m[k]), round((m[k] / ly - 1) * 100, 2) if ly else None,
+                     round((m[k] / pm - 1) * 100, 2) if pm else None])
+    return {"code": code, "rows": rows}
+
+
 # ---------------------------------------------------------------- 即時報價
 def _first(s):
     return num(str(s).split("_")[0]) if s else None
@@ -918,6 +936,14 @@ def cmd_serve(args):
                 return self._send(200, page.read_bytes(), "text/html; charset=utf-8")
             if self.path == "/api/data":
                 return self._send(200, build_export())
+            if self.path.startswith("/api/revenue"):
+                qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+                try:
+                    return self._send(200, revenue_data((qs.get("code") or [""])[0].upper()))
+                except ValueError as e:
+                    return self._send(400, {"error": str(e)})
+                except Exception as e:  # noqa: BLE001
+                    return self._send(502, {"error": str(e)})
             if self.path.startswith("/api/chips"):
                 qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
                 try:
