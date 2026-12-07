@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-07T10:01:32",
+ "generated_at": "2026-12-07T10:35:31",
  "source": "TWSE OpenAPI + Google News RSS",
  "stocks": [
   {
@@ -14,7 +14,7 @@
     "listed": "1991-06-18",
     "capital": 140757464970.0,
     "website": "https://www.honhai.com/zh-tw",
-    "updated_at": "2026-12-07T10:01:10"
+    "updated_at": "2026-12-07T10:35:22"
    },
    "prices": [
     {
@@ -201,7 +201,7 @@
     "listed": "1994-09-05",
     "capital": 259323649700.0,
     "website": "https://www.tsmc.com",
-    "updated_at": "2026-12-07T10:01:10"
+    "updated_at": "2026-12-07T10:35:22"
    },
    "prices": [
     {
@@ -270,6 +270,13 @@
      "sentiment": "neu"
     },
     {
+     "title": "美股23小時制買台積電還是美台積電ADR好？ 兩大專家這麼說",
+     "link": "https://news.google.com/rss/articles/CBMi7wJBVV95cUxNbXo1M3FBNXJNVkVDM0tuLTYyWWdSM0hPUXptRzVweDF0QzRlckhfdWxvYnRoTkdFOXpiWlVQdlFKbEFSdTZqSXVoTGRpbVZWeTR2dEJQc0plN1JReFc2cTBOQnNCV3g5QlZGNlJmX3JFdEkwYURYUk9PNkhvUjZDOEtyQm03clNYOEZLVlFiUXliZ2h5b05wQXJoa2ZRYnIxa05FUVFfWWdPdnluQW5FMTlPbEJFVFdoR0RJWi1VUUU1QnkwbE04R0thNFNLbXYwd3V5dkhybWpXc0NOdUc4UzhkSXI0MWRub2lCSHdhR01wQVBpUkdSUngzQ01FakVHeDlQdTFIMzdnLXFiaWUxZmVsS3NYUVFDTm1NRi1YQVBRbU1YXy1YSEdkM05fNFM4Z0NZVjRkQzVDRkNVY1lKZms2U0paeWRKVFl4TnljRWh0dlZhNGRFYXpiQ2JlS2hrVEY5d2JPMTNCQVFSUi1V?oc=5",
+     "source": "Yahoo新聞",
+     "published": "2026-12-07T07:30+08:00",
+     "sentiment": "neu"
+    },
+    {
      "title": "股市要聞：上週五(4日)股票市場鉅額交易概況",
      "link": "https://news.google.com/rss/articles/CBMiiAFBVV95cUxOU0dISkJoTkFVN2tEWERBUTlqSUU3ZkFtbExzdkkwX3FLQXM1RU1sWDZTVW1qcV94UElZSkM2LVkwblA3UExQcVN6QTRLUGJnNk42UHplYjBxVU1QMHJwRmdZTi03WTlneFI4VjlET21ieDNkejZDek5GVXJkcFhDaTI5N0ExTnpU?oc=5",
      "source": "富聯網",
@@ -298,6 +305,13 @@
      "sentiment": "neu"
     },
     {
+     "title": "亞馬遜自研AI晶片需求強除了台積電、世芯日月光也在受惠名單上- 日報",
+     "link": "https://news.google.com/rss/articles/CBMiX0FVX3lxTE04ZmE2QTVEc19JQm16VlhQT3RPUnlIbGpZTEtpSzlIUTB3bXBmMC1pNk5HMC1adkFhdktNZ3RmYTFlN2NON2daQTZuSEZDNUtJbE1reXpLRDVYc1hiZ2VN?oc=5",
+     "source": "工商時報",
+     "published": "2026-12-07T03:00+08:00",
+     "sentiment": "pos"
+    },
+    {
      "title": "不只帶走金鏟子 川普獲贈台積金色晶圓",
      "link": "https://news.google.com/rss/articles/CBMiWkFVX3lxTFBmMVdZYjBua0E0NS1CS2IyV29GQXZzM0NGbURoTkgzdkhBUXJYbGZEQXhGZERRVEVMTkZ1Rm9LNmUxUzZReC1mVDMxSE0wMVJUVnBoUGM2andtQdIBX0FVX3lxTE1BcUJvUnJJVFVtTDYxVFdHWGR1cDZKUDdRMzExN04yVDRvOEZTbmcxYl85TmxUY2lCeTRYbXR3RnVqX1JiLWp2V1BPVFN1TWpmM0ItWFl6TGxnS05FZUZn?oc=5",
      "source": "經濟日報",
@@ -316,6 +330,13 @@
      "link": "https://news.google.com/rss/articles/CBMiS0FVX3lxTE9FbV9kUUVfTGNRWFU2VFNfZGIxZDZGdEFLYlBCRkJ6UWFOQy1LRVVYbDRKX3hQVWF2YkRSVnY5QWJmTlEtWFNFeFR2aw?oc=5",
      "source": "FTNN新聞",
      "published": "2026-12-06T22:30+08:00",
+     "sentiment": "neu"
+    },
+    {
+     "title": "2330 台積電 - 白宮定調！黃仁勳去留交董事會決定，哈塞特喊降息反能抗通膨- 股市爆料同學會",
+     "link": "https://news.google.com/rss/articles/CBMiWEFVX3lxTE9JcXY1Rmo5MzY4NW9YdFd2V1AtRWlVQ3NKcXhBWTg1WkVITDBQZlBZTThQdV9BcVUtNkVUZ3pkeGQ0WVNXbjdZXzRnT0hRQUxyWHM5Q1hxMXY?oc=5",
+     "source": "CMoney",
+     "published": "2026-12-06T18:28+08:00",
      "sentiment": "neu"
     },
     {
@@ -388,7 +409,7 @@
     "listed": "2000-10-27",
     "capital": 77574465450.0,
     "website": "https://www.cht.com.tw",
-    "updated_at": "2026-12-07T10:01:10"
+    "updated_at": "2026-12-07T10:35:22"
    },
    "prices": [
     {
@@ -475,6 +496,13 @@
      "link": "https://news.google.com/rss/articles/CBMiWEFVX3lxTE1KX3JzcE93aGptVHBJVVEyTkhWYjU5YkRPQU1GcVJsOWtQbW9aSGY2TUU3WVUyQUZETmd3ZFZwSFo2dXVpUjFBMWx4X3I5U0lGcFZoQ0x0S0c?oc=5",
      "source": "CMoney",
      "published": "2026-12-06T13:04+08:00",
+     "sentiment": "neu"
+    },
+    {
+     "title": "2412 中華電- 大盤跌逾千點，週五它還撐在160上方？ - 股市爆料同學會",
+     "link": "https://news.google.com/rss/articles/CBMiWEFVX3lxTE1VRW9Vc1pnYnF2TDN4bzV6TkhkZ19zN0VINnlXQkdPVGQ4WmFFRmQ1ZF9mbHhYUklBS0RvWk9KU0FSRGY5QWEzQ0VYOS1fYmNPSlNSMm0tWkQ?oc=5",
+     "source": "CMoney",
+     "published": "2026-12-05T14:05+08:00",
      "sentiment": "neu"
     },
     {
@@ -575,7 +603,7 @@
     "listed": "2001-07-23",
     "capital": 16049239070.0,
     "website": "http://www.mediatek.com",
-    "updated_at": "2026-12-07T10:01:10"
+    "updated_at": "2026-12-07T10:35:22"
    },
    "prices": [
     {
@@ -608,6 +636,13 @@
    ],
    "material": [],
    "news": [
+    {
+     "title": "聯發科（2454）喊價從5300到8000－熱門話題｜股市爆料同學會",
+     "link": "https://news.google.com/rss/articles/CBMiakFVX3lxTE5fc2FrNGNUc2p5U1BmLWpYcFVaN1JySzd2WXZMVTlYcVVIRDZYYS1DYUt1STNtWjh2U2gwMmI4NHdkZV8xeWl5VkwyU2txVFBVOGtlU25OV1FWZHNXZ3hmTEIyeWx0ZVplbnc?oc=5",
+     "source": "CMoney",
+     "published": "2026-12-06T16:59+08:00",
+     "sentiment": "neu"
+    },
     {
      "title": "2454 聯發科 - 轉載#美股夢想家# 議員直接打臉記者 ******* 至少... - 股市爆料同學會",
      "link": "https://news.google.com/rss/articles/CBMiWEFVX3lxTFA0M1d2QTgyR2hGNmhCSWZQNDdIZ3hUUGp3UmR4ZldNT19lbUdVdHpRaU9PLXdlcTRXclVJZmRqOUFiQmR5MG1qZTNTbzkwQ00zMmxkZ2pZZVE?oc=5",
@@ -655,6 +690,13 @@
      "link": "https://news.google.com/rss/articles/CBMiWEFVX3lxTE1zcnJLMTVoWXhjQVlBaUZwWWM2ZHVYVUE4ZGhxb2J4bHZrUU5KSWMzTXFZal9kWk52ZkR1MkUxM2p4ejE5MG0tSHhZdVdDeldVX2tkWU44RFY?oc=5",
      "source": "CMoney",
      "published": "2026-12-04T08:41+08:00",
+     "sentiment": "neu"
+    },
+    {
+     "title": "營收速報 - 聯發科(2454)8月營收641.83億元年增率高達44.08％",
+     "link": "https://news.google.com/rss/articles/CBMiZEFVX3lxTFBFOTlxZVFMYmFMblIwSUFLR2pXeHNxWXlnWE9zWVgwc1U1UXN6MWhCOE55OHpXZkFkU01ackRJZ0NaY0RNaFJTa1N3QjdvNEdMOEpLeDJqeTNXc1ZrcGk0Y2k5VEE?oc=5",
+     "source": "TradingView",
+     "published": "2026-12-04T08:28+08:00",
      "sentiment": "neu"
     },
     {
@@ -747,6 +789,13 @@
      "source": "永豐金證券",
      "published": "2026-11-13T16:00+08:00",
      "sentiment": "neu"
+    },
+    {
+     "title": "《價值型投資最新產業研究報告》聯發科 (2454-TW) 首款雲端晶片出貨，資料中心與智慧裝置接力",
+     "link": "https://news.google.com/rss/articles/CBMiT0FVX3lxTE5Fc0FOYlpwUDZjbXFNMldKN0U0SDZpVTRQYmp1Z285NGd3VFY5cEtUazVKOHhyemVUaHF2R3p4aW5ZX3p4WUFHeTdYV2dBR3c?oc=5",
+     "source": "鉅亨網",
+     "published": "2026-11-10T16:00+08:00",
+     "sentiment": "neu"
     }
    ]
   },
@@ -762,7 +811,7 @@
     "listed": "2001-12-19",
     "capital": 156073549520.0,
     "website": "www.fubon.com",
-    "updated_at": "2026-12-07T10:01:10"
+    "updated_at": "2026-12-07T10:35:22"
    },
    "prices": [
     {
@@ -795,6 +844,13 @@
    ],
    "material": [],
    "news": [
+    {
+     "title": "富邦金控響應國際志工日 集團志工接力守護台灣生物多樣性",
+     "link": "https://news.google.com/rss/articles/CBMiWkFVX3lxTE5MSk9VN3E0aFNLTzd1bjRoUkI3VXgwUEc5VGpxS3VtZEpfNzdnRG5IYlFMaGU1anJYR2FLbHJXVVlMOEx2cDE5X2phQmVtQmdRSUlaYnpwdnMwQQ?oc=5",
+     "source": "中央社 CNA",
+     "published": "2026-12-07T10:07+08:00",
+     "sentiment": "neu"
+    },
     {
      "title": "股市要聞：上週五(4日)股票市場鉅額交易概況",
      "link": "https://news.google.com/rss/articles/CBMiiAFBVV95cUxOU0dISkJoTkFVN2tEWERBUTlqSUU3ZkFtbExzdkkwX3FLQXM1RU1sWDZTVW1qcV94UElZSkM2LVkwblA3UExQcVN6QTRLUGJnNk42UHplYjBxVU1QMHJwRmdZTi03WTlneFI4VjlET21ieDNkejZDek5GVXJkcFhDaTI5N0ExTnpU?oc=5",
