@@ -2,12 +2,14 @@ name: update
 
 on:
   schedule:
+    # 台灣時間平日 18:17（UTC 10:17）收盤資料都出來後更新
     - cron: "17 10 * * 1-5"
+    # 台灣時間每天 08:43（UTC 00:43）早上補抓新聞與前一晚的重大訊息
     - cron: "43 0 * * *"
   push:
     branches: [main]
-    paths: ["watchlist.txt"]
-  workflow_dispatch:
+    paths: ["watchlist.txt"]   # 修改自選清單時立刻更新
+  workflow_dispatch:            # 可在 Actions 頁面手動執行
 
 permissions:
   contents: write
@@ -33,11 +35,15 @@ jobs:
         run: python tw_invest.py export --out docs/data.json
       - name: 全市場快照
         run: python tw_invest.py snapshot --out docs/market.json
+      - name: 集保大戶散戶持股
+        continue-on-error: true
+        run: python tw_invest.py holders --out docs/holders.json
       - name: 存回 repo
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/invest.db docs/data.json docs/market.json watchlist.txt
+          git add docs/holders.json || true
           if git diff --cached --quiet; then echo "沒有變動"; exit 0; fi
           git commit -m "資料更新 $(date '+%Y-%m-%d %H:%M')"
           git pull --rebase
