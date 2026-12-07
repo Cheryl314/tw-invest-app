@@ -55,8 +55,29 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
     <input type="file" id="file" accept=".json,application/json" hidden>
     <button class="btn" id="resetBtn" type="button">回到範例</button>
     <button class="btn" id="refreshBtn" type="button" hidden>重新整理</button>
+    <button class="btn" id="rtBtn" type="button" hidden aria-expanded="false">即時報價</button>
   </div>
 </header>
+<style>
+.rt{max-width:1320px;margin:0 auto;padding:14px max(4vw,16px);border-bottom:1px solid var(--rule);background:var(--soft)}
+.rt[hidden]{display:none}
+.rt b{display:block;margin-bottom:4px}.rt p{margin:0 0 10px;font-size:14px;color:var(--mut)}
+.rt form{display:flex;gap:8px;flex-wrap:wrap}
+.rt input{flex:1 1 260px;min-height:44px;padding:0 12px;border:1px solid var(--rule);border-radius:6px;background:var(--bg);font-size:16px}
+.rtstat{font-size:14px;margin-top:8px;min-height:1.3em}
+.live{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--up);margin-right:6px;vertical-align:1px;animation:blink 2s infinite}
+@keyframes blink{50%{opacity:.25}}
+</style>
+<section class="rt" id="rtPanel" hidden>
+  <b>即時報價設定</b>
+  <p>貼上你的 Cloudflare Worker 網址（設定方式見 README）。網址只存在這支手機上。開盤時間（平日 09:00–13:30）每 20 秒自動更新股價。</p>
+  <form id="rtForm" autocomplete="off">
+    <input id="rtInput" type="url" inputmode="url" placeholder="https://tw-quote.你的帳號.workers.dev" aria-label="Worker 網址">
+    <button class="btn solid" type="submit">儲存並測試</button>
+    <button class="btn" type="button" id="rtClear">清除</button>
+  </form>
+  <div class="rtstat" id="rtStat" role="status"></div>
+</section>
 
 <style>
 .wrap{display:grid;grid-template-columns:260px minmax(0,1fr);max-width:1320px;margin:0 auto}
@@ -94,7 +115,6 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
     <button id="addBtn" type="submit">新增</button>
   </form>
   <div class="hint" id="hint" role="status"></div>
-  <div class="cloudhelp" id="cloudHelp" hidden></div>
   <ul class="wl" id="wl"></ul>
 </aside>
 
@@ -198,7 +218,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 </style>
 <footer class="foot">
   <div id="err" role="alert"></div>
-  資料來源：證交所 OpenAPI（含公開資訊觀測站資料）、Google News RSS。盤後資料，非即時報價。紅色代表上漲，綠色代表下跌。
+  資料來源：證交所 OpenAPI（含公開資訊觀測站資料）、證交所即時報價、Google News RSS。估值與營收為盤後資料；股價在設定即時報價後，盤中約有數秒延遲，否則為最後收盤價。紅色代表上漲，綠色代表下跌。不構成投資建議。
   <details><summary>怎麼換成真實資料</summary>
 <pre>python tw_invest.py update      # 抓資料
 python tw_invest.py export      # 產生 dashboard_data.json
@@ -246,7 +266,16 @@ function sample(){
 let DATA=sample(),cur=null,filt='all';
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const last=a=>a&&a.length?a[a.length-1]:null;
-const nameOf=s=>s.company?.short_name||s.company?.name||s.code;
+let QUOTES={},MARKET=null;
+const nameOf=s=>s.company?.short_name||s.company?.name||QUOTES[s.code]?.name||s.code;
+/* 價格：有即時報價用即時，否則用最後收盤 */
+function pxOf(s){const q=QUOTES[s.code];
+  if(q&&q.price!=null)return{close:q.price,change:q.change,live:true,time:(q.time||'').slice(0,5),traded:q.traded,date:q.date};
+  return last(s.prices)||{}}
+/* 新聞正負面（簡單字典，和 tw_invest.py 相同） */
+const POS=['創新高','成長','大增','獲利','上修','看好','強勁','擴產','得標','調升','利多','增加','轉盈','突破','受惠','買超','新高'];
+const NEG=['衰退','下滑','虧損','下修','看淡','疲弱','減產','罰','調降','利空','減少','轉虧','跌破','賣超','裁員','停工','違約','新低'];
+const senti=t=>{const p=POS.filter(w=>t.includes(w)).length,n=NEG.filter(w=>t.includes(w)).length;return p>n?'pos':n>p?'neg':'neu'};
 
 /* 模式：在本機用 `tw_invest.py serve` 開時可以直接抓資料（LIVE）；
    其他地方（例如 claude.ai）只能記在這個瀏覽器，並給出要在電腦上執行的指令 */
@@ -254,26 +283,20 @@ let LIVE=false,CLOUD=false,busy=false;
 /* 雲端模式（GitHub Pages）：從網址推出 GitHub 帳號與 repo，產生編輯清單的連結 */
 const GH=(()=>{const m=location.hostname.match(/^([^.]+)\.github\.io$/);const repo=location.pathname.split('/').filter(Boolean)[0];
   return m&&repo?{owner:m[1],repo,edit:`https://github.com/${m[1]}/${repo}/edit/main/watchlist.txt`,actions:`https://github.com/${m[1]}/${repo}/actions/workflows/update.yml`}:null})();
-function cloudHelp(code,action){
-  const box=$('cloudHelp');const c=esc(code);
-  box.innerHTML=`<b>${action==='add'?'加入':'移除'} ${c}</b>
-    <ol><li>點下面按鈕開啟 GitHub 上的 watchlist.txt（需登入）</li>
-    <li>${action==='add'?`在最後新增一行 <code>${c}</code>`:`刪掉 <code>${c}</code> 那一行`}</li>
-    <li>按右上角「Commit changes」存檔</li></ol>
-    <p>存檔後 GitHub 會自動抓資料，約 2 分鐘後按「重新整理」。</p>
-    <div class="cmd">${GH?`<a class="btn solid" href="${esc(GH.edit)}" target="_blank" rel="noopener">開啟 watchlist.txt</a>`:''}
-    ${action==='add'?`<button class="btn" type="button" data-copy="${c}">複製代碼</button>`:''}
-    <button class="btn" type="button" data-close>關閉</button></div>`;
-  box.hidden=false;
-}
 const CODE_RE=/^[0-9A-Z]{4,6}$/;
 const OV_KEY='tw_overlay';
 const ov=()=>{try{return JSON.parse(store.get(OV_KEY))||{add:[],remove:[]}}catch(e){return{add:[],remove:[]}}};
-const blank=code=>({code,company:{},prices:[],valuation:[],revenue:[],material:[],news:[],pending:true});
+const blank=code=>({code,company:{},prices:[],valuation:[],revenue:[],material:[],news:[],pending:true,local:true});
+/* 從全市場快照（market.json）組出一檔股票的基本面 */
+function fromMarket(code){const m=MARKET?.stocks?.[code];if(!m)return null;
+  return{code,local:true,company:{short_name:m.n,industry:m.i},
+    prices:m.c!=null?[{date:m.d,close:m.c,change:m.ch}]:[],
+    valuation:m.pe!=null||m.y!=null||m.pb!=null?[{pe:m.pe,yield:m.y,pb:m.pb}]:[],
+    revenue:m.rv!=null?[{ym:m.ym,revenue:m.rv,yoy:m.yoy,mom:m.mom}]:[],material:[],news:[]}}
 function applyOverlay(d){
-  if(LIVE||CLOUD)return d;
+  if(LIVE)return d;
   const o=ov(),have=new Set(d.stocks.map(s=>s.code));
-  const stocks=d.stocks.filter(s=>!o.remove.includes(s.code)).concat(o.add.filter(c=>!have.has(c)&&!o.remove.includes(c)).map(blank));
+  const stocks=d.stocks.filter(s=>!o.remove.includes(s.code)).concat(o.add.filter(c=>!have.has(c)&&!o.remove.includes(c)).map(c=>fromMarket(c)||blank(c)));
   return {...d,stocks};
 }
 function saveOv(o){store.set(OV_KEY,JSON.stringify(o))}
@@ -293,6 +316,43 @@ async function fetchCodes(codes){
   finally{busy=false;$('addBtn').disabled=false}
 }
 
+/* ---------- 即時報價 ---------- */
+const RT_KEY='tw_worker';
+const rtUrl=()=>LIVE?'':(store.get(RT_KEY)||'');
+let qBusy=false,qLast=null,qErr='';
+function quoteEndpoint(codes){const q='quote?codes='+encodeURIComponent(codes.join(','));
+  return LIVE?'/api/'+q:rtUrl()?rtUrl()+'/'+q:null}
+function marketOpen(){
+  const f=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Taipei',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date());
+  const g=t=>f.find(x=>x.type===t)?.value;const hm=+g('hour')*60+ +g('minute');
+  return !['Sat','Sun'].includes(g('weekday'))&&hm>=8*60+55&&hm<=13*60+35;
+}
+async function pollQuotes(){
+  const codes=DATA.stocks.map(s=>s.code);const ep=codes.length&&quoteEndpoint(codes);
+  if(!ep||qBusy)return;qBusy=true;
+  try{const r=await fetch(ep,{cache:'no-store'});const j=await r.json();if(!r.ok)throw new Error(j.error||'HTTP '+r.status);
+    QUOTES={...QUOTES,...(j.quotes||{})};qLast=new Date();qErr='';renderStock();}
+  catch(e){qErr=e.message||'連線失敗'}
+  finally{qBusy=false;rtStatus()}
+}
+function rtStatus(){
+  const el=$('rtStat');const on=LIVE||!!rtUrl();
+  const t=qLast?qLast.toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}):'';
+  $('rtBtn').innerHTML=on&&!qErr&&qLast&&marketOpen()?'<span class="live"></span>即時報價':'即時報價';
+  if(el)el.textContent=!on?'尚未設定，股價顯示最後收盤價。':qErr?'即時報價失敗：'+qErr:qLast?`已連線，最後更新 ${t}${marketOpen()?'（盤中每 20 秒更新）':'（目前非交易時間）'}`:'連線中…';
+  el.style.color=qErr?'var(--up)':'';
+}
+setInterval(()=>{if(document.visibilityState==='visible'&&marketOpen())pollQuotes()},20000);
+
+/* 手機上自行新增、資料庫沒有的股票：即時抓新聞 */
+async function loadNewsFor(s){
+  if(!s.local||s.newsLoaded||!rtUrl())return;s.newsLoaded=true;
+  try{const q=`${nameOf(s)===s.code?'':nameOf(s)+' '}${s.code}`;
+    const r=await fetch(rtUrl()+'/news?q='+encodeURIComponent(q));const j=await r.json();
+    s.news=(j.items||[]).map(x=>({...x,sentiment:senti(x.title||'')}));if(s.code===cur){renderNews();renderNotes(s)}}
+  catch(e){s.newsLoaded=false}
+}
+
 async function addCode(raw){
   const code=raw.trim().toUpperCase();
   if(!CODE_RE.test(code)){hint('代碼格式不對：請輸入 4–6 碼數字或英數，例如 2603、00878',true);return}
@@ -303,9 +363,9 @@ async function addCode(raw){
     catch(e){hint('新增失敗：'+e.message,true)}
     return;
   }
-  if(CLOUD){cloudHelp(code,'add');hint('');return}
   const o=ov();o.remove=o.remove.filter(c=>c!==code);if(!o.add.includes(code))o.add.push(code);saveOv(o);
-  cur=code;useData(RAW,$('srcTag').textContent);hint(`已加入 ${code}，照右邊的說明抓資料`);
+  cur=code;useData(RAW,$('srcTag').textContent);
+  if(CLOUD){hint(`已加入 ${code}`);pollQuotes()}else hint(`已加入 ${code}，照右邊的說明抓資料`);
 }
 async function removeCode(code){
   const s=DATA.stocks.find(x=>x.code===code);
@@ -314,9 +374,9 @@ async function removeCode(code){
     catch(e){hint('移除失敗：'+e.message,true)}
     return;
   }
-  if(CLOUD){cloudHelp(code,'remove');return}
   const o=ov();o.add=o.add.filter(c=>c!==code);if(!o.remove.includes(code))o.remove.push(code);saveOv(o);
-  useData(RAW,$('srcTag').textContent);hint(`已從這個瀏覽器的清單移除 ${nameOf(s||{code})}`);
+  const nm=nameOf(s||{code});useData(RAW,$('srcTag').textContent);
+  hint(CLOUD?`已移除 ${nm}`:`已從這個瀏覽器的清單移除 ${nm}`);
 }
 
 function renderNoData(s){
@@ -328,8 +388,9 @@ function renderNoData(s){
   box.className='nodata on';
   const c=esc(s.code);
   if(CLOUD){
-    box.innerHTML=`<b>${c} 還沒有資料</b><p>雲端下一次更新時會抓這檔（修改清單後約 2 分鐘，平日每天傍晚也會自動更新）。一直沒有資料的話，可能是上櫃股票或代碼打錯，目前只支援上市。</p>
-      ${GH?`<div class="cmd"><a class="btn" href="${esc(GH.actions)}" target="_blank" rel="noopener">查看更新狀態</a></div>`:''}`;
+    const q=QUOTES[s.code];
+    box.innerHTML=q?`<b>${c} 只有即時股價</b><p>這檔不在上市公司資料裡（可能是上櫃股票），目前只能顯示即時股價，沒有估值、營收與重大訊息。</p>`
+      :`<b>找不到 ${c} 的資料</b><p>${rtUrl()?'即時報價也查不到這個代碼，請確認是否打錯。':'上市資料裡沒有這個代碼。上櫃股票只能看即時股價：按上方「即時報價」設定後就會顯示。'}</p>`;
     return;
   }
   if(LIVE){
@@ -344,8 +405,8 @@ function renderNoData(s){
 }
 
 function renderList(){
-  $('wl').innerHTML=DATA.stocks.map(s=>{const p=last(s.prices)||{};return `<li><button class="sel" data-c="${esc(s.code)}" aria-current="${s.code===cur}">
-    <span class="nm">${esc(nameOf(s))}</span><span class="num wp">${hasData(s)?nf(p.close):'<span class="mut">待抓取</span>'}</span>
+  $('wl').innerHTML=DATA.stocks.map(s=>{const p=pxOf(s);return `<li><button class="sel" data-c="${esc(s.code)}" aria-current="${s.code===cur}">
+    <span class="nm">${esc(nameOf(s))}</span><span class="num wp">${p.close!=null?nf(p.close):hasData(s)?'—':'<span class="mut">待抓取</span>'}</span>
     <span class="cd">${esc(s.code)}</span><span class="num ch ${cls(p.change)}">${p.change==null?'':sgn(p.change)+nf(p.change)}</span></button>
     <button class="x" type="button" data-rm="${esc(s.code)}" aria-label="移除 ${esc(s.code)}" title="移除">×</button></li>`}).join('');
 }
@@ -354,14 +415,15 @@ function renderStock(){
   const s=DATA.stocks.find(x=>x.code===cur)||DATA.stocks[0];renderNoData(s);
   if(!s){renderList();['cName','cSub','cPx','cChg','cDate','revNote'].forEach(i=>$(i).textContent='');$('kpis').innerHTML='';svg.innerHTML='';$('notes').innerHTML='';$('news').innerHTML='';$('mat').innerHTML='';$('newsCount').textContent='';return}
   cur=s.code;store.set('tw_cur',cur);
-  const c=s.company||{},p=last(s.prices)||{},v=last(s.valuation)||{},r=last(s.revenue)||{};
+  const c=s.company||{},p=pxOf(s),v=last(s.valuation)||{},r=last(s.revenue)||{};
   $('cName').textContent=nameOf(s)===s.code?s.code:`${nameOf(s)}　${s.code}`;
   $('cSub').textContent=[c.industry,c.chairman&&('董事長 '+c.chairman),c.listed&&c.listed!=='—'&&('上市 '+c.listed)].filter(Boolean).join('　·　');
   $('cPx').textContent=p.close==null?'':nf(p.close);
   const pct=p.change!=null&&p.close?p.change/(p.close-p.change)*100:null;
   $('cChg').className='num pxchg '+cls(p.change);
   $('cChg').textContent=p.change==null?'':`${sgn(p.change)}${nf(p.change)}（${sgn(pct)}${nf(pct)}%）`;
-  $('cDate').textContent=p.date?`收盤 ${p.date}`:'';
+  $('cDate').textContent=p.live?`即時 ${p.time}${p.traded?'':'（買賣報價）'}`:p.date?`收盤 ${p.date}`:'';
+  loadNewsFor(s);
   const k=[['本益比',nf(v.pe),v.pe>30?'偏高':v.pe&&v.pe<12?'偏低':''],['殖利率',v.yield==null?'—':nf(v.yield)+'%',v.yield>=4?'高殖利率':''],
     ['股價淨值比',nf(v.pb),''],['最新月營收年增',r.yoy==null?'—':sgn(r.yoy)+nf(r.yoy,1)+'%',r.ym?r.ym:'']];
   $('kpis').innerHTML=k.map(([a,b,d])=>`<div class="kpi"><b>${esc(a)}</b><span class="num">${esc(b)}</span><small>${esc(d)||'&nbsp;'}</small></div>`).join('');
@@ -451,25 +513,31 @@ $('resetBtn').addEventListener('click',()=>{try{sessionStorage.removeItem('tw_da
 cur=store.get('tw_cur');
 async function loadCloud(){
   const r=await fetch('data.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);
-  const d=await r.json();if(!d||!Array.isArray(d.stocks))throw new Error('bad');useData(d,'雲端資料');
+  const d=await r.json();if(!d||!Array.isArray(d.stocks))throw new Error('bad');
+  try{const m=await fetch('market.json?t='+Date.now(),{cache:'no-store'});if(m.ok)MARKET=await m.json()}catch(x){}
+  useData(d,'雲端資料');
 }
 function chrome(){ // 本機/雲端模式：隱藏載入、範例按鈕，顯示重新整理
-  $('resetBtn').style.display='none';document.querySelector('label[for=file]').style.display='none';$('refreshBtn').hidden=false;
+  $('resetBtn').style.display='none';document.querySelector('label[for=file]').style.display='none';$('refreshBtn').hidden=false;if(CLOUD)$('rtBtn').hidden=false;
 }
 $('refreshBtn').addEventListener('click',async()=>{const b=$('refreshBtn');b.disabled=true;b.textContent='更新中…';
-  try{LIVE?await reloadLive():await loadCloud();hint('已更新')}catch(e){hint('更新失敗：'+e.message,true)}
+  try{LIVE?await reloadLive():await loadCloud();await pollQuotes();hint(qErr?'資料已更新，即時報價失敗':'已更新')}catch(e){hint('更新失敗：'+e.message,true)}
   finally{b.disabled=false;b.textContent='重新整理'}});
-$('cloudHelp').addEventListener('click',e=>{
-  if(e.target.closest('[data-close]'))$('cloudHelp').hidden=true;
-  const c=e.target.closest('[data-copy]');if(c)navigator.clipboard?.writeText(c.dataset.copy).then(()=>{c.textContent='已複製'},()=>{});});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&CLOUD)loadCloud().catch(()=>{})});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&CLOUD)loadCloud().then(pollQuotes).catch(()=>{})});
+$('rtBtn').addEventListener('click',()=>{const p=$('rtPanel');p.hidden=!p.hidden;$('rtBtn').setAttribute('aria-expanded',!p.hidden);
+  if(!p.hidden){$('rtInput').value=rtUrl();rtStatus()}});
+$('rtForm').addEventListener('submit',async e=>{e.preventDefault();
+  let v=$('rtInput').value.trim().replace(/\/+$/,'');
+  if(v&&!/^https:\/\/[^\s/]+/.test(v)){$('rtStat').textContent='網址要以 https:// 開頭';$('rtStat').style.color='var(--up)';return}
+  store.set(RT_KEY,v);QUOTES={};qLast=null;qErr='';rtStatus();DATA.stocks.forEach(s=>{s.newsLoaded=false});await pollQuotes();});
+$('rtClear').addEventListener('click',()=>{try{localStorage.removeItem(RT_KEY)}catch(x){}$('rtInput').value='';QUOTES={};qLast=null;qErr='';renderStock();rtStatus()});
 (async()=>{
   if(GH&&'serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js')}catch(x){}}
   if(GH||location.protocol==='https:'&&!/claude/.test(location.hostname)){
-    try{CLOUD=true;await loadCloud();chrome();return}catch(x){CLOUD=false}
+    try{CLOUD=true;await loadCloud();chrome();rtStatus();pollQuotes();return}catch(x){CLOUD=false}
   }
   if(/^(127\.0\.0\.1|localhost)$/.test(location.hostname)){
-    try{LIVE=true;await reloadLive();chrome();return}
+    try{LIVE=true;await reloadLive();chrome();pollQuotes();return}
     catch(x){LIVE=false}
   }
   let saved=null;try{saved=sessionStorage.getItem('tw_data')}catch(x){}
