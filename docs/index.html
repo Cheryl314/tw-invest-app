@@ -1238,7 +1238,7 @@ async function webDefine(){
   try{
     const d=DEFS[q]||await fetch(src).then(r=>r.json());DEFS[q]=d;if(tok!==glTok)return;
     const wk=d.wiki?`<div class="wk"><h4>${esc(d.wiki.title)}</h4><p>${esc(d.wiki.extract)}</p>
-      <div class="src">來源：維基百科（CC BY-SA）${/^https?:/.test(d.wiki.url)?`　<a href="${esc(d.wiki.url)}" target="_blank" rel="noopener">閱讀全文</a>`:''}${d.wiki.title!==q?'　・顯示最接近的條目':''}</div></div>`
+      <div class="src">來源：維基百科（CC BY-SA）${/^https?:/.test(d.wiki.url)?`　<a href="${esc(d.wiki.url)}" target="_blank" rel="noopener">閱讀全文</a>`:''}${d.wiki.title.replace(/\s/g,'').toLowerCase()!==q.replace(/\s/g,'').toLowerCase()?'　・顯示最接近的條目':''}</div></div>`
       :`<p class="src">維基百科沒有找到「${esc(q)}」的條目${d.error?'（'+esc(d.error)+'）':''}。</p>`;
     box.innerHTML=`<h3>網路上的解釋</h3>${wk}<h3 style="margin-top:14px">相關新聞</h3><ul class="feed" id="glNews"><li class="empty">載入中…</li></ul>`+links;
     getNews(q).then(n=>{if(tok===glTok)$('glNews').innerHTML=feedHTML(n.slice(0,4))}).catch(()=>{if(tok===glTok)$('glNews').innerHTML='<li class="empty">目前讀不到相關新聞</li>'});
