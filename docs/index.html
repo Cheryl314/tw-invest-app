@@ -70,11 +70,11 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 </style>
 <section class="rt" id="rtPanel" hidden>
   <b>即時報價設定</b>
-  <p>貼上你的 Cloudflare Worker 網址（設定方式見 README）。網址只存在這支手機上。開盤時間（平日 09:00–13:30）每 20 秒自動更新股價。</p>
+  <p>已有預設網址時不用填，留空就會使用預設值。想改用自己的 Cloudflare Worker 才需要貼上網址（只存在這台裝置）。開盤時間（平日 09:00–13:30）每 20 秒自動更新股價。</p>
   <form id="rtForm" autocomplete="off">
     <input id="rtInput" type="url" inputmode="url" placeholder="https://tw-quote.你的帳號.workers.dev" aria-label="Worker 網址">
     <button class="btn solid" type="submit">儲存並測試</button>
-    <button class="btn" type="button" id="rtClear">清除</button>
+    <button class="btn" type="button" id="rtClear">改回預設</button>
   </form>
   <div class="rtstat" id="rtStat" role="status"></div>
 </section>
@@ -318,7 +318,10 @@ async function fetchCodes(codes){
 
 /* ---------- 即時報價 ---------- */
 const RT_KEY='tw_worker';
-const rtUrl=()=>LIVE?'':(store.get(RT_KEY)||'');
+let CONFIG={};let SHOW_SETTINGS=location.hash==='#settings';
+/* Worker 網址：這台裝置自訂的優先，否則用 config.json 的預設值 */
+const cfgWorker=()=>/^https:\/\/[^\s/]+/.test(CONFIG.worker||'')?CONFIG.worker.replace(/\/+$/,''):'';
+const rtUrl=()=>LIVE?'':(store.get(RT_KEY)||cfgWorker());
 let qBusy=false,qLast=null,qErr='';
 function quoteEndpoint(codes){const q='quote?codes='+encodeURIComponent(codes.join(','));
   return LIVE?'/api/'+q:rtUrl()?rtUrl()+'/'+q:null}
@@ -339,7 +342,11 @@ function rtStatus(){
   const el=$('rtStat');const on=LIVE||!!rtUrl();
   const t=qLast?qLast.toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}):'';
   $('rtBtn').innerHTML=on&&!qErr&&qLast&&marketOpen()?'<span class="live"></span>即時報價':'即時報價';
-  if(el)el.textContent=!on?'尚未設定，股價顯示最後收盤價。':qErr?'即時報價失敗：'+qErr:qLast?`已連線，最後更新 ${t}${marketOpen()?'（盤中每 20 秒更新）':'（目前非交易時間）'}`:'連線中…';
+  // 有預設網址且正常連線時隱藏設定按鈕（網址加 #settings 可叫出）；出錯時顯示方便修正
+  if(CLOUD){const hide=!!cfgWorker()&&!qErr&&!SHOW_SETTINGS;$('rtBtn').hidden=hide;
+    const live=on&&!qErr&&qLast;$('srcTag').innerHTML=live?(marketOpen()?'<span class="live"></span>即時':'雲端資料'):'雲端資料';}
+  const src=LIVE?'':store.get(RT_KEY)?'（自訂網址）':cfgWorker()?'（預設網址）':'';
+  if(el)el.textContent=!on?'尚未設定，股價顯示最後收盤價。':qErr?'即時報價失敗：'+qErr:qLast?`已連線${src}，最後更新 ${t}${marketOpen()?'（盤中每 20 秒更新）':'（目前非交易時間）'}`:'連線中…';
   el.style.color=qErr?'var(--up)':'';
 }
 setInterval(()=>{if(document.visibilityState==='visible'&&marketOpen())pollQuotes()},20000);
@@ -515,6 +522,7 @@ async function loadCloud(){
   const r=await fetch('data.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);
   const d=await r.json();if(!d||!Array.isArray(d.stocks))throw new Error('bad');
   try{const m=await fetch('market.json?t='+Date.now(),{cache:'no-store'});if(m.ok)MARKET=await m.json()}catch(x){}
+  try{const c=await fetch('config.json?t='+Date.now(),{cache:'no-store'});if(c.ok)CONFIG=await c.json()||{}}catch(x){}
   useData(d,'雲端資料');
 }
 function chrome(){ // 本機/雲端模式：隱藏載入、範例按鈕，顯示重新整理
@@ -523,18 +531,22 @@ function chrome(){ // 本機/雲端模式：隱藏載入、範例按鈕，顯示
 $('refreshBtn').addEventListener('click',async()=>{const b=$('refreshBtn');b.disabled=true;b.textContent='更新中…';
   try{LIVE?await reloadLive():await loadCloud();await pollQuotes();hint(qErr?'資料已更新，即時報價失敗':'已更新')}catch(e){hint('更新失敗：'+e.message,true)}
   finally{b.disabled=false;b.textContent='重新整理'}});
+window.addEventListener('hashchange',()=>{if(location.hash==='#settings'&&CLOUD){SHOW_SETTINGS=true;rtStatus();$('rtBtn').hidden=false;$('rtBtn').click()}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&CLOUD)loadCloud().then(pollQuotes).catch(()=>{})});
 $('rtBtn').addEventListener('click',()=>{const p=$('rtPanel');p.hidden=!p.hidden;$('rtBtn').setAttribute('aria-expanded',!p.hidden);
-  if(!p.hidden){$('rtInput').value=rtUrl();rtStatus()}});
+  if(!p.hidden){$('rtInput').value=store.get(RT_KEY)||'';$('rtInput').placeholder=cfgWorker()||'https://tw-quote.你的帳號.workers.dev';rtStatus()}});
 $('rtForm').addEventListener('submit',async e=>{e.preventDefault();
   let v=$('rtInput').value.trim().replace(/\/+$/,'');
   if(v&&!/^https:\/\/[^\s/]+/.test(v)){$('rtStat').textContent='網址要以 https:// 開頭';$('rtStat').style.color='var(--up)';return}
-  store.set(RT_KEY,v);QUOTES={};qLast=null;qErr='';rtStatus();DATA.stocks.forEach(s=>{s.newsLoaded=false});await pollQuotes();});
-$('rtClear').addEventListener('click',()=>{try{localStorage.removeItem(RT_KEY)}catch(x){}$('rtInput').value='';QUOTES={};qLast=null;qErr='';renderStock();rtStatus()});
+  store.set(RT_KEY,v);QUOTES={};qLast=null;qErr='';rtStatus();DATA.stocks.forEach(s=>{s.newsLoaded=false});await pollQuotes();
+  if(!qErr)setTimeout(()=>{$('rtPanel').hidden=true;$('rtBtn').setAttribute('aria-expanded','false');hint('即時報價已儲存')},1200);});
+$('rtClear').addEventListener('click',async()=>{try{localStorage.removeItem(RT_KEY)}catch(x){}$('rtInput').value='';QUOTES={};qLast=null;qErr='';renderStock();rtStatus();if(cfgWorker())await pollQuotes()});
 (async()=>{
   if(GH&&'serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js')}catch(x){}}
   if(GH||location.protocol==='https:'&&!/claude/.test(location.hostname)){
-    try{CLOUD=true;await loadCloud();chrome();rtStatus();pollQuotes();return}catch(x){CLOUD=false}
+    try{CLOUD=true;await loadCloud();chrome();rtStatus();pollQuotes();
+      if(SHOW_SETTINGS){$('rtPanel').hidden=false;$('rtInput').value=store.get(RT_KEY)||'';$('rtInput').placeholder=cfgWorker()||'https://tw-quote.你的帳號.workers.dev'}
+      return}catch(x){CLOUD=false}
   }
   if(/^(127\.0\.0\.1|localhost)$/.test(location.hostname)){
     try{LIVE=true;await reloadLive();chrome();pollQuotes();return}
