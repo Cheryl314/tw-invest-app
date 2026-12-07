@@ -800,6 +800,93 @@ def futures_data():
             "chartSessions": (ch or {}).get("session") or [], "points": pts}
 
 
+def fundamentals_data(code):
+    """季財報（EPS、利潤率、ROE 年化、負債比）＋股利紀錄。"""
+    if not CODE_RE.match(code):
+        raise ValueError("code 參數格式：2330")
+    errs = []
+
+    def safe(ds, days):
+        try:
+            return finmind(ds, code, days)
+        except Exception as e:  # noqa: BLE001
+            errs.append(str(e))
+            return []
+    fs, bs = safe("TaiwanStockFinancialStatements", 6 * 366 + 120), safe("TaiwanStockBalanceSheet", 6 * 366 + 120)
+    dv = safe("TaiwanStockDividend", 8 * 366)
+    by, eq = {}, {}
+    for x in fs:
+        by.setdefault(x["date"], {})[x["type"]] = x["value"]
+    for x in bs:
+        if x["type"] in ("EquityAttributableToOwnersOfParent", "Liabilities", "TotalAssets"):
+            eq.setdefault(x["date"], {})[x["type"]] = x["value"]
+    pct = lambda a, b: round(a / b * 100, 2) if a is not None and b else None  # noqa: E731
+    dates, quarters = sorted(by), []
+    for i, d in enumerate(dates):
+        r, e = by[d], eq.get(d, {})
+        pe = eq.get(dates[i - 1], {}) if i else {}
+        a1, a0 = e.get("EquityAttributableToOwnersOfParent"), pe.get("EquityAttributableToOwnersOfParent")
+        avg = (a1 + a0) / 2 if a1 and a0 else a1
+        ni, rev = r.get("IncomeAfterTaxes"), r.get("Revenue")
+        y, mo = map(int, d.split("-")[:2])
+        quarters.append({"date": d, "q": f"{y}Q{(mo + 2) // 3}", "eps": r.get("EPS"), "rev": rev, "ni": ni,
+                         "gm": pct(r.get("GrossProfit"), rev), "om": pct(r.get("OperatingIncome"), rev),
+                         "nm": pct(ni, rev), "roe": round(ni / avg * 400, 2) if ni is not None and avg else None,
+                         "debt": pct(e.get("Liabilities"), e.get("TotalAssets"))})
+    divs = []
+    for x in dv:
+        cash = (x.get("CashEarningsDistribution") or 0) + (x.get("CashStatutorySurplus") or 0)
+        stock = (x.get("StockEarningsDistribution") or 0) + (x.get("StockStatutorySurplus") or 0)
+        if cash or stock:
+            divs.append({"period": x.get("year", ""), "date": x.get("date"), "cash": round(cash, 4), "stock": round(stock, 4),
+                         "exDate": x.get("CashExDividendTradingDate") or x.get("StockExDividendTradingDate") or "",
+                         "payDate": x.get("CashDividendPaymentDate") or ""})
+    divs.sort(key=lambda x: x["exDate"] or x["date"], reverse=True)
+    return {"code": code, "quarters": quarters, "dividends": divs, "errors": errs}
+
+
+def txoi_data():
+    by = {}
+    for x in finmind("TaiwanFuturesInstitutionalInvestors", "TX", 120):
+        d = by.setdefault(x["date"], [None, None, None])
+        net = (x.get("long_open_interest_balance_volume") or 0) - (x.get("short_open_interest_balance_volume") or 0)
+        i = {"外資": 0, "投信": 1, "自營商": 2}.get(x.get("institutional_investors"))
+        if i is not None:
+            d[i] = net
+    return {"rows": [[k, *by[k]] for k in sorted(by)]}
+
+
+def adr_data():
+    def series(sym):
+        url = (f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}?"
+               + urllib.parse.urlencode({"range": "6mo", "interval": "1d"}))
+        res = json.loads(http_get(url, retries=1).decode("utf-8"))["chart"]["result"][0]
+        m, off = res.get("meta") or {}, (res.get("meta") or {}).get("gmtoffset", 0)
+        cl = res["indicators"]["quote"][0].get("close") or []
+        pts = {datetime.utcfromtimestamp(t + off).strftime("%Y-%m-%d"): c
+               for t, c in zip(res.get("timestamp") or [], cl) if c is not None}
+        return m.get("regularMarketPrice"), pts
+    (pa, A), (pf, F), (pt, T) = series("TSM"), series("TWD=X"), series("2330.TW")
+    fxd, hist = sorted(F), []
+    for d in sorted(A):
+        if d not in T:
+            continue
+        r = None
+        for k in fxd:
+            if k <= d:
+                r = F[k]
+            else:
+                break
+        if r:
+            imp = A[d] * r / 5
+            hist.append([d, round((imp / T[d] - 1) * 100, 2), A[d], round(imp, 2), T[d]])
+    now = {"tsm": pa, "fx": pf, "tw": pt}
+    if pa and pf and pt:
+        now["implied"] = round(pa * pf / 5, 2)
+        now["premium"] = round((now["implied"] / pt - 1) * 100, 2)
+    return {"now": now, "hist": hist}
+
+
 # ---------------------------------------------------------------- 即時報價
 def _first(s):
     return num(str(s).split("_")[0]) if s else None
@@ -1014,6 +1101,16 @@ def cmd_serve(args):
                 return self._send(200, page.read_bytes(), "text/html; charset=utf-8")
             if self.path == "/api/data":
                 return self._send(200, build_export())
+            for route, fn in (("/api/fundamentals", lambda q: fundamentals_data((q.get("code") or [""])[0].upper())),
+                              ("/api/txoi", lambda q: txoi_data()), ("/api/adr", lambda q: adr_data())):
+                if self.path.startswith(route):
+                    qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+                    try:
+                        return self._send(200, fn(qs))
+                    except ValueError as e:
+                        return self._send(400, {"error": str(e)})
+                    except Exception as e:  # noqa: BLE001
+                        return self._send(502, {"error": str(e)})
             if self.path.startswith("/api/futures"):
                 try:
                     return self._send(200, futures_data())
