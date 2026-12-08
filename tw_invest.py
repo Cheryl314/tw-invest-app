@@ -583,6 +583,17 @@ def build_snapshot():
             e["rv"] = num(pick(r, "營業收入-當月營收", "當月營收"))
             e["yoy"] = num(pick(r, "營業收入-去年同月增減(%)", "去年同月增減"))
             e["mom"] = num(pick(r, "營業收入-上月比較增減(%)", "上月比較增減"))
+    # 上櫃股票（櫃買中心 OpenAPI）：補名稱與收盤，讓 App 可以用中文名稱搜尋
+    try:
+        for r in get_json("https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes"):
+            code = pick(r, "SecuritiesCompanyCode", "Code", "代號", "證券代號")
+            name = pick(r, "CompanyName", "Name", "名稱", "證券名稱")
+            if not code or not name or code in snap or not re.match(r"^[0-9A-Z]{4,6}$", code):
+                continue
+            snap[code] = {"n": name, "x": "otc", "c": num(pick(r, "Close", "收盤")),
+                          "ch": num(pick(r, "Change", "漲跌"))}
+    except Exception as e:  # noqa: BLE001
+        print(f"  上櫃名單讀取失敗（不影響其他資料）：{e}")
     # 拿掉空值縮小檔案
     snap = {k: {kk: vv for kk, vv in v.items() if vv is not None} for k, v in snap.items()}
     return {"generated_at": datetime.now().isoformat(timespec="seconds"), "stocks": snap}
@@ -924,7 +935,8 @@ def realtime_quotes(codes):
 
 
 CHART_RANGES = {"1d": ("1d", "1m"), "5d": ("5d", "5m"), "3mo": ("1y", "1d"),
-                "6mo": ("1y", "1d"), "1y": ("2y", "1d"), "5y": ("10y", "1wk")}
+                "6mo": ("1y", "1d"), "1y": ("2y", "1d"), "5y": ("10y", "1wk"),
+                "d": ("5y", "1d"), "w": ("10y", "1wk"), "mo": ("max", "1mo")}
 
 
 def yahoo_chart(code, rng):
