@@ -1,5 +1,5 @@
 // 離線快取：有網路時一律向伺服器確認最新版（no-cache），沒網路時顯示上次的資料
-const CACHE = 'tw-invest-v15';
+const CACHE = 'tw-invest-v16';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
