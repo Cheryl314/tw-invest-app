@@ -936,7 +936,8 @@ def realtime_quotes(codes):
 
 CHART_RANGES = {"1d": ("1d", "1m"), "5d": ("5d", "5m"), "3mo": ("1y", "1d"),
                 "6mo": ("1y", "1d"), "1y": ("2y", "1d"), "5y": ("10y", "1wk"),
-                "d": ("5y", "1d"), "w": ("10y", "1wk"), "mo": ("max", "1mo")}
+                "d": ("5y", "1d"), "w": ("10y", "1wk"), "mo": ("max", "1mo"),
+                "m1": ("5d", "1m"), "m5": ("1mo", "5m"), "m15": ("60d", "15m"), "m30": ("60d", "30m"), "m60": ("6mo", "60m")}
 
 
 def yahoo_chart(code, rng):
