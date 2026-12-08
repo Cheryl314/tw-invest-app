@@ -953,8 +953,9 @@ function renderMat(s){
 }
 
 /* ---------- 股價走勢 / K 線 ---------- */
-const RANGES=[['1d','當日'],['5d','五日'],['d','日K'],['w','週K'],['mo','月K']];
-const PAN={d:{n:60,lab:'日'},w:{n:52,lab:'週'},mo:{n:48,lab:'月'}};   // 可拖曳的區間與預設顯示根數
+const RANGES=[['1d','當日'],['5d','五日'],['d','日K'],['w','週K'],['mo','月K'],['m1','1分'],['m5','5分'],['m15','15分'],['m30','30分'],['m60','60分']];
+const MINS={m1:1,m5:5,m15:15,m30:30,m60:60};   // 分K：每根幾分鐘
+const PAN={d:{n:60,lab:'日'},w:{n:52,lab:'週'},mo:{n:48,lab:'月'},m1:{n:60,lab:'根'},m5:{n:54,lab:'根'},m15:{n:36,lab:'根'},m30:{n:36,lab:'根'},m60:{n:30,lab:'根'}};   // 可拖曳的區間與預設顯示根數
 const MA_C={ma5:'#d9822b',ma20:'#2b6cd9',ma60:'#8a6d3b'},AVG_C='#d9822b';
 let cRange=store.get('tw_range')||'1d',cMode=store.get('tw_cmode')||'k',CH={},chView=null,chSel=null,G=null,chTok=0,WIN=null;
 cRange={'3mo':'d','6mo':'d','1y':'d','5y':'w'}[cRange]||cRange;
@@ -974,7 +975,7 @@ const fmtP=v=>v==null||isNaN(v)?'—':nf(v,Math.abs(v)>=1000?1:2);
 
 function chartSrc(code,r){const q=`chart?code=${encodeURIComponent(code)}&range=${r}`;return LIVE?'/api/'+q:rtUrl()?rtUrl()+'/'+q:null}
 async function getChart(code,r){
-  const k=code+'|'+r,c=CH[k],ttl=r==='1d'?55e3:r==='5d'?3e5:r==='d'?10*60e3:36e5;
+  const k=code+'|'+r,c=CH[k],ttl=r==='1d'||MINS[r]?55e3:r==='5d'?3e5:r==='d'?10*60e3:36e5;
   if(c&&Date.now()-c.at<ttl)return c.d;
   const src=chartSrc(code,r);let d;
   if(src){const res=await fetch(src,{cache:'no-store'});const j=await res.json().catch(()=>({}));if(!res.ok)throw new Error(j.error||'走勢資料讀取失敗（'+res.status+'）');d=j}
@@ -997,6 +998,11 @@ function sampleChart(code,r){
       pts.push([d0+9*3600+i*dt,o,Math.max(o,c)*(1+rnd()*.001),Math.min(o,c)*(1-rnd()*.001),c,Math.round(150+rnd()*600)*1000*(i<8||i>per-8?4:1)])}});
     return{prevClose:pr[0]*(1+(rnd()-.5)*.01),gmtoffset:28800,points:pts,sample:true};
   }
+  if(MINS[r]){const iv=MINS[r],per=Math.ceil(270/iv),days={1:5,5:20,15:40,30:40,60:120}[iv],pr=walk(days*per,.0015*Math.sqrt(iv)),dl=[];
+    for(let d=day0;dl.length<days;d-=86400)if(wd(d)%6)dl.unshift(d);
+    let k=0;dl.forEach(d0=>{for(let i=0;i<per;i++){const c=pr[k++],o=k>1?pr[k-2]:c;
+      pts.push([d0+9*3600+i*iv*60,o,Math.max(o,c)*(1+rnd()*.0015*Math.sqrt(iv)),Math.min(o,c)*(1-rnd()*.0015*Math.sqrt(iv)),c,Math.round(150+rnd()*600)*1000*iv*(i===0||i===per-1?3:1)])}});
+    return{prevClose:pr[0],gmtoffset:28800,points:pts,sample:true}}
   const kind=r==='w'||r==='5y'?'w':r==='mo'?'mo':'d',n=kind==='w'?520:kind==='mo'?180:1250,st=kind==='w'?.04:kind==='mo'?.08:.02,pr=walk(n,st),dates=[];
   if(kind==='mo'){for(let i=n-1;i>=0;i--){const t=new Date(Date.UTC(tp.getUTCFullYear(),tp.getUTCMonth()-i,1));dates.push(t.getTime()/1000-8*3600)}}
   else for(let d=day0;dates.length<n;d-=86400)if(kind==='w'?wd(d)===1:wd(d)%6)dates.unshift(d);
@@ -1066,8 +1072,11 @@ function drawChart(){
   if(v.r==='1d')[[540,'09:00'],[600,'10:00'],[660,'11:00'],[720,'12:00'],[780,'13:00']].forEach(([mm,l])=>xl.push([m.l+(mm-540+.5)*bw,l,false]));
   else if(v.r==='5d'){let pd='';P.forEach((p,i)=>{const d=ymdU(p.dt);if(d!==pd){xl.push([m.l+bw*i,mdU(p.dt),i>0]);pd=d}})}
   else{const k=nar?3:5;for(let j=0;j<k;j++){const i=Math.round((N-1)*(j+.5)/k),d=P[i].dt;
+    if(MINS[v.r]){const dy=ymdU(d),nd=!xl.length||xl.at(-1)[3]!==dy;xl.push([X(i),nd?mdU(d)+' '+hmU(d):hmU(d),false,dy]);continue}
     const short=v.r!=='mo'&&(P[N-1].dt-P[0].dt)<300*864e5,l=short?(j===0?d.getUTCFullYear()+'/'+mdU(d):mdU(d)):ymU(d);
-    if(!xl.length||xl.at(-1)[1]!==l)xl.push([X(i),l,false])}}
+    if(!xl.length||xl.at(-1)[1]!==l)xl.push([X(i),l,false])}
+    if(MINS[v.r]){const sep=[];for(let i=1;i<N;i++)if(ymdU(P[i].dt)!==ymdU(P[i-1].dt))sep.push(i);
+      if(sep.length<=12)sep.forEach(i=>{const x=m.l+bw*i;g+=`<line x1="${x}" x2="${x}" y1="${m.t}" y2="${VB}" stroke="var(--rule)" stroke-dasharray="2 3"/>`})}}
   xl.forEach(([x,l,sep],j)=>{if(sep)g+=`<line x1="${x}" x2="${x}" y1="${m.t}" y2="${VB}" stroke="var(--rule)"/>`;
     if(nar&&v.r==='1d'&&j%2)return;g+=`<text x="${x}" y="${H-6}" font-size="12" fill="var(--mut)" text-anchor="${v.r==='1d'&&j===0||v.r==='5d'?'start':'middle'}">${l}</text>`});
   // 成交量＋均量
@@ -1099,7 +1108,7 @@ function drawChart(){
   G={X,Y,m,W,VB,K,bw,iw,s0,N,xh:svgP.querySelector('#xh')};
   const sel=chSel!=null&&chSel>=s0&&chSel<s0+N?chSel:s0+N-1;setSel(sel);
   if(v.pan){const tot=v.P.length,first=v.P[0].dt,lastD=v.P.at(-1).dt;
-    $('cRangeNote').textContent=`顯示 ${N} ${PAN[v.r].lab}／共 ${tot} ${PAN[v.r].lab}（${v.r==='d'?ymdU(first):ymU(first)} 起）${WIN.end<tot?'　・已往前拉':''}`}
+    $('cRangeNote').textContent=`顯示 ${N} ${PAN[v.r].lab}／共 ${tot} ${PAN[v.r].lab}（${MINS[v.r]?mdU(first)+' '+hmU(first):v.r==='d'?ymdU(first):ymU(first)} 起）${WIN.end<tot?'　・已往前拉':''}`}
 }
 
 /* i 為整體資料的位置 */
@@ -1118,8 +1127,8 @@ function setSel(i,user){
 function renderInfo(p){
   const v=chView,K=cMode==='k'&&v.r!=='1d',ch=p.c-(p.ref??p.c),pct=p.ref?ch/p.ref*100:null,cl=cls(ch);
   const it=(k,val,c='')=>`<span><b>${k}</b><span class="num ${c}">${esc(val)}</span></span>`;
-  const t=v.r==='1d'?hmU(p.dt):v.r==='5d'?mdU(p.dt)+' '+hmU(p.dt):v.r==='mo'?ymU(p.dt)+' 月':ymdU(p.dt).replace(/-/g,'/')+(v.r==='w'?' 當週':'');
-  let s=it(v.r==='1d'||v.r==='5d'?'時間':'日期',t);
+  const t=v.r==='1d'?hmU(p.dt):v.r==='5d'||MINS[v.r]?mdU(p.dt)+' '+hmU(p.dt)+(MINS[v.r]>1?'–'+hmU(new Date(+p.dt+Math.min(MINS[v.r],810-minsU(p.dt))*6e4)):''):v.r==='mo'?ymU(p.dt)+' 月':ymdU(p.dt).replace(/-/g,'/')+(v.r==='w'?' 當週':'');
+  let s=it(v.r==='1d'||v.r==='5d'||MINS[v.r]?'時間':'日期',t);
   s+=K?it('開',fmtP(p.o))+it('高',fmtP(p.h))+it('低',fmtP(p.l))+it('收',fmtP(p.c),cl):it('價',fmtP(p.c),cl);
   if(v.r==='1d')s+=it('均價',fmtP(p.avg));
   s+=it(v.r==='w'?'週量':v.r==='mo'?'月量':'量',fmtV(p.v)+' 張');
