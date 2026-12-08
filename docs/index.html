@@ -196,7 +196,8 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .card .ch{font:600 13px Inter,"Noto Sans TC",sans-serif;text-align:center;white-space:nowrap;margin-top:2px}
 .card .st{position:absolute;top:8px;right:8px;font-size:11px;color:var(--mut)}
 .card .rm{display:none;position:absolute;top:-8px;right:-8px;width:30px;height:30px;border-radius:50%;border:1px solid var(--rule);background:var(--bg);color:var(--up);font-size:18px;cursor:pointer;z-index:2}
-.cards.edit .rm{display:block}.cards.edit .card{animation:wob .3s ease-in-out infinite alternate}
+.cards.edit .rm{display:block}.cards.edit .card{animation:wob .3s ease-in-out infinite alternate;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:grab}
+.cards .card.drag{animation:none;z-index:5;box-shadow:0 10px 28px rgba(0,0,0,.28);cursor:grabbing;transition:none;opacity:.96}.cards.edit .card:not(.drag){transition:transform .15s}
 @keyframes wob{from{transform:rotate(-.6deg)}to{transform:rotate(.6deg)}}
 .cards .empty{grid-column:1/-1}
 .back{margin:0 0 10px}
@@ -700,11 +701,14 @@ function fromMarket(code){const m=MARKET?.stocks?.[code];if(!m)return null;
     valuation:m.pe!=null||m.y!=null||m.pb!=null?[{pe:m.pe,yield:m.y,pb:m.pb}]:[],
     revenue:m.rv!=null?[{ym:m.ym,revenue:m.rv,yoy:m.yoy,mom:m.mom}]:[],material:[],news:[]}}
 function applyOverlay(d){
-  if(LIVE)return d;
   const o=ov(),have=new Set(d.stocks.map(s=>s.code));
-  const stocks=d.stocks.filter(s=>!o.remove.includes(s.code)).concat(o.add.filter(c=>!have.has(c)&&!o.remove.includes(c)).map(c=>fromMarket(c)||blank(c)));
-  return {...d,stocks};
+  const stocks=LIVE?[...d.stocks]:d.stocks.filter(s=>!o.remove.includes(s.code)).concat(o.add.filter(c=>!have.has(c)&&!o.remove.includes(c)).map(c=>fromMarket(c)||blank(c)));
+  return {...d,stocks:sortByOrder(stocks,o.order)};
 }
+/* 自訂排序：order 是代碼清單；不在清單裡的（新加入的）排在最後，維持原本先後 */
+function sortByOrder(stocks,order){if(!Array.isArray(order)||!order.length)return stocks;const ix=new Map(order.map((c,i)=>[c,i]));
+  return stocks.map((s,i)=>[s,ix.has(s.code)?ix.get(s.code):1e6+i]).sort((a,b)=>a[1]-b[1]).map(x=>x[0])}
+function saveOrder(codes){const o=ov();o.order=codes.filter(c=>CODE_RE.test(c));saveOv(o)}
 function saveOv(o){store.set(OV_KEY,JSON.stringify(o))}
 function hint(t,bad){$('hint').textContent=t;$('hint').className='hint'+(bad?' bad':'')}
 const hasData=s=>s&&(s.prices?.length||s.valuation?.length||s.revenue?.length||s.company?.name||s.company?.short_name);
@@ -728,7 +732,7 @@ let CONFIG={};let SHOW_SETTINGS=location.hash==='#settings';
 /* Worker 網址：這台裝置自訂的優先，否則用 config.json 的預設值 */
 const cfgWorker=()=>/^https:\/\/[^\s/]+/.test(CONFIG.worker||'')?CONFIG.worker.replace(/\/+$/,''):'';
 const rtUrl=()=>LIVE?'':(store.get(RT_KEY)||cfgWorker());
-let qBusy=false,qLast=null,qErr='';
+let qBusy=false,qLast=null,qErr='',qFails=0;   // 偶發失敗先不顯示錯誤，連續 3 次（約 1 分鐘）才提示
 function quoteEndpoint(codes){const q='quote?codes='+encodeURIComponent(codes.join(','));
   return LIVE?'/api/'+q:rtUrl()?rtUrl()+'/'+q:null}
 function marketOpen(){
@@ -739,15 +743,16 @@ function marketOpen(){
 /* 每 50 檔一批查詢，自選股數量不受限制 */
 async function fetchQuotes(codes){
   const uniq=[...new Set(codes)],batches=[];for(let i=0;i<uniq.length;i+=50)batches.push(uniq.slice(i,i+50));
-  const res=await Promise.all(batches.map(async b=>{const ep=quoteEndpoint(b);if(!ep)return{};
+  const res=await Promise.allSettled(batches.map(async b=>{const ep=quoteEndpoint(b);if(!ep)return{};
     const r=await fetch(ep,{cache:'no-store'});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'HTTP '+r.status);return j.quotes||{}}));
-  res.forEach(q=>{QUOTES={...QUOTES,...q}});
+  res.forEach(x=>{if(x.status==='fulfilled')QUOTES={...QUOTES,...x.value}});
+  const bad=res.find(x=>x.status==='rejected');if(bad&&!res.some(x=>x.status==='fulfilled'))throw bad.reason;
 }
 async function pollQuotes(){
   const codes=[...new Set([...DATA.stocks.map(s=>s.code),...pfCodes()])];const ep=codes.length&&quoteEndpoint(codes.slice(0,1));
   if(!ep||qBusy)return;qBusy=true;
-  try{await fetchQuotes(codes);qLast=new Date();qErr='';renderStock();if(VIEW==='concepts')renderConcepts();checkAlerts();if(VIEW==='portfolio')renderPf();}
-  catch(e){qErr=e.message||'連線失敗'}
+  try{await fetchQuotes(codes);qLast=new Date();qErr='';qFails=0;if(WMODE==='grid'&&VIEW==='watch')renderList();else renderStock();if(VIEW==='concepts')renderConcepts();checkAlerts();if(VIEW==='portfolio')renderPf();}
+  catch(e){qFails++;if(qFails>=3||!qLast)qErr=e.message||'連線失敗'}
   finally{qBusy=false;rtStatus()}
 }
 function rtStatus(){
@@ -824,6 +829,7 @@ function renderNoData(s){
 }
 
 /* ---------- 自選股卡片牆 ---------- */
+let DR=null;   // 拖曳排序中的卡片
 let WMODE='grid';const GRIDC={};let gridBusy=false;
 function cardSpark(code,i){
   const g=GRIDC[code];if(!g||!g.pts||g.pts.length<2)return'<svg class="sp" viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true"></svg>';
@@ -845,6 +851,7 @@ function candleIcon(code){
   return `<svg width="10" height="20" viewBox="0 0 10 20" aria-hidden="true"><line x1="5" x2="5" y1="${Y(h)}" y2="${Y(l)}" stroke="${col}" stroke-width="1.4"/><rect x="1.5" y="${t}" width="7" height="${Math.max(1.5,b-t)}" fill="${col}"/></svg>`;
 }
 function renderList(){
+  if(DR)return;
   const L=DATA.stocks;
   if(!L.length){$('wl').innerHTML='<div class="empty">清單是空的，用上方輸入框加入股票（可以打中文名稱）。</div>';return}
   $('wl').innerHTML=L.map((s,i)=>{const p=pxOf(s),pct=p.change!=null&&p.close!=null&&p.close-p.change?p.change/(p.close-p.change)*100:null,c=cls(p.change);
@@ -1925,7 +1932,7 @@ function importAll(text){
   const done=[];
   if(o.watch&&typeof o.watch==='object'){
     const add=[...new Set((o.watch.add||[]).filter(CODE_OK))].slice(0,500),remove=[...new Set((o.watch.remove||[]).filter(CODE_OK))].slice(0,500);
-    saveOv({...ov(),add,remove});done.push(`自選股 ${add.length} 檔`)}
+    const order=[...new Set((o.watch.order||[]).filter(CODE_OK))].slice(0,1000);saveOv({...ov(),add,remove,order});done.push(`自選股 ${add.length} 檔`)}
   if(Array.isArray(o.portfolio)){
     const P=o.portfolio.filter(x=>x&&CODE_OK(x.code)&&numIn(x.shares)&&numIn(x.cost)).slice(0,500).map(x=>({id:uid(),code:x.code,shares:Math.round(numIn(x.shares)),cost:numIn(x.cost),date:/^\d{4}-\d{2}-\d{2}$/.test(x.date||'')?x.date:''}));
     saveL(PFK,P);done.push(`持股 ${P.length} 筆`)}
@@ -2029,7 +2036,32 @@ $('wl').addEventListener('click',e=>{
   if($('wl').classList.contains('edit'))return;
   const b=e.target.closest('.card[data-c]');if(b)openDetail(b.dataset.c)});
 $('wl').addEventListener('keydown',e=>{const b=e.target.closest('.card[data-c]');if(b&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openDetail(b.dataset.c)}});
-$('editBtn').addEventListener('click',()=>{const on=!$('wl').classList.toggle('edit')?false:true;$('editBtn').textContent=on?'完成':'編輯';$('editBtn').setAttribute('aria-pressed',on)});
+$('editBtn').addEventListener('click',()=>{const on=$('wl').classList.toggle('edit');$('editBtn').textContent=on?'完成':'編輯';$('editBtn').setAttribute('aria-pressed',on);
+  hint(on?'按住卡片拖曳可以調整順序，按 × 移除':'')});
+/* ---------- 自選股拖曳排序（編輯模式） ---------- */
+let drTimer=0,drStartPt=null,drRaf=0;
+function drPlace(){const el=DR.el;el.style.transform='none';const r=el.getBoundingClientRect();el.style.transform=`translate(${DR.x-DR.gx-r.left}px,${DR.y-DR.gy-r.top}px) scale(1.04)`}
+function drBegin(card,x,y){const r=card.getBoundingClientRect();DR={el:card,gx:x-r.left,gy:y-r.top,x,y};card.classList.add('drag');try{navigator.vibrate?.(10)}catch(e){}drPlace();
+  const loop=()=>{if(!DR)return;const e=48;let dy=DR.y<e?-(e-DR.y)/3:DR.y>innerHeight-e?(DR.y-innerHeight+e)/3:0;if(dy){scrollBy(0,dy);drMoveTo(DR.x,DR.y)}drRaf=requestAnimationFrame(loop)};drRaf=requestAnimationFrame(loop)}
+function drMoveTo(x,y){if(!DR)return;DR.x=x;DR.y=y;const el=DR.el,wl=$('wl');el.style.pointerEvents='none';const t=document.elementFromPoint(x,y)?.closest('.card');el.style.pointerEvents='';
+  if(t&&t!==el&&t.parentNode===wl){const L=[...wl.querySelectorAll('.card')],ti=L.indexOf(t),ei=L.indexOf(el);wl.insertBefore(el,ei<ti?t.nextSibling:t)}drPlace()}
+function drFinish(){if(!DR)return;cancelAnimationFrame(drRaf);const el=DR.el;el.classList.remove('drag');el.style.transform='';DR=null;
+  const codes=[...$('wl').querySelectorAll('.card')].map(c=>c.dataset.c),before=DATA.stocks.map(s=>s.code).join();
+  if(codes.join()!==before){saveOrder(codes);DATA.stocks=sortByOrder(DATA.stocks,codes);hint('已更新順序')}
+  renderList()}
+const wlEl=$('wl');
+wlEl.addEventListener('touchstart',e=>{if(!wlEl.classList.contains('edit')||e.touches.length>1||e.target.closest('.rm'))return;const card=e.target.closest('.card');if(!card)return;
+  const t=e.touches[0];drStartPt=[t.clientX,t.clientY];clearTimeout(drTimer);drTimer=setTimeout(()=>{drBegin(card,drStartPt[0],drStartPt[1])},220)},{passive:true});
+wlEl.addEventListener('touchmove',e=>{const t=e.touches[0];if(DR){e.preventDefault();drMoveTo(t.clientX,t.clientY);return}
+  if(drStartPt&&Math.hypot(t.clientX-drStartPt[0],t.clientY-drStartPt[1])>8)clearTimeout(drTimer)},{passive:false});
+['touchend','touchcancel'].forEach(ev=>wlEl.addEventListener(ev,()=>{clearTimeout(drTimer);drStartPt=null;drFinish()}));
+wlEl.addEventListener('contextmenu',e=>{if(wlEl.classList.contains('edit'))e.preventDefault()});
+/* 電腦：滑鼠按住拖曳 */
+wlEl.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||!wlEl.classList.contains('edit')||e.target.closest('.rm'))return;const card=e.target.closest('.card');if(!card)return;
+  const x0=e.clientX,y0=e.clientY;e.preventDefault();
+  const mv=ev=>{if(!DR&&Math.hypot(ev.clientX-x0,ev.clientY-y0)>4)drBegin(card,x0,y0);if(DR)drMoveTo(ev.clientX,ev.clientY)};
+  const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);drFinish()};
+  addEventListener('pointermove',mv);addEventListener('pointerup',up)});
 $('backBtn').addEventListener('click',showGrid);
 $('addForm').addEventListener('submit',e=>{e.preventDefault();const t=$('addCode').value.trim();if(!t)return;const code=resolveCode(t);
   if(!code){hint(`找不到「${t}」，請輸入代碼或完整名稱`,true);return}$('addCode').value='';addCode(code)});
