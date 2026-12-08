@@ -24,7 +24,8 @@
    LAYOUT: 頂部標題列，左欄自選清單，右側報告：價格與估值→營收圖→觀察重點→新聞與重大訊息 */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e6ecec);--mut:light-dark(#5d646b,#93a1a3);--rule:light-dark(#dfe3e6,#24343a);--teal:light-dark(#0b5d63,#5fc2c9);--soft:light-dark(#eef5f5,#13222a);--up:light-dark(#c62828,#ff6b6b);--dn:light-dark(#1b7f3b,#4cc77a);--card:light-dark(#f7f9fa,#111c20)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-.dtheme{margin:14px 6px 4px;padding-top:14px;border-top:1px solid var(--rule)}.dtheme>span{display:block;font-size:13px;color:var(--mut);margin-bottom:8px}.tseg{display:flex;border:1px solid var(--rule);border-radius:10px;padding:3px;gap:3px;background:var(--card)}.tseg button{flex:1;border:0;background:none;color:var(--ink);font:inherit;font-size:14px;padding:8px 4px;border-radius:7px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px}.tseg button[aria-pressed=true]{background:var(--bg);color:var(--teal);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.dtheme{margin:14px 6px 4px;padding-top:14px;border-top:1px solid var(--rule)}.dtheme>span{display:block;font-size:13px;color:var(--mut);margin-bottom:8px}.bkrow{display:flex;gap:8px;margin-top:4px}.bkrow .btn{flex:1;white-space:nowrap}.bknote{font-size:12px;color:var(--mut);line-height:1.6;margin:8px 0 0}#bkTxt{width:100%;min-height:90px;margin-top:8px;border:1px solid var(--rule);border-radius:8px;padding:8px;font:12px ui-monospace,Consolas,monospace;background:var(--bg);color:var(--ink);box-sizing:border-box}
+.tseg{display:flex;border:1px solid var(--rule);border-radius:10px;padding:3px;gap:3px;background:var(--card)}.tseg button{flex:1;border:0;background:none;color:var(--ink);font:inherit;font-size:14px;padding:8px 4px;border-radius:7px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px}.tseg button[aria-pressed=true]{background:var(--bg);color:var(--teal);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.15)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
 .num{font-family:"Libre Caslon Text",Georgia,serif;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -77,6 +78,11 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
   <a class="ditem" href="#" data-v="companies"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21V7l8-4 8 4v14M9 21v-5h6v5M8 10h1M15 10h1M8 13h1M15 13h1"/></svg><span>企業新聞</span><small>國內外大企業動態</small></a>
   <a class="ditem" href="#" data-v="glossary"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5zM4 19a2 2 0 0 1 2-2h13M8 7h7M8 11h5"/></svg><span>名詞解釋</span><small>基本面、技術面、籌碼、交易制度</small></a>
   <div class="dtheme" role="group" aria-label="版面顏色"><span>版面顏色</span><div class="tseg" id="themeSeg"><button type="button" data-t="light" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>白色</button><button type="button" data-t="dark" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>黑色</button><button type="button" data-t="auto" aria-pressed="false">跟隨系統</button></div></div>
+  <div class="dtheme"><span>備份與搬移</span>
+    <div class="bkrow"><button class="btn" type="button" id="bkCopy">複製設定</button><button class="btn" type="button" id="bkPaste">貼上設定</button></div>
+    <p class="bknote">包含自選股、我的持股、價格提醒、自訂概念股與版面顏色。Safari 和主畫面 App 的資料是分開存的，可以用這個搬過去。</p>
+    <div id="bkBox" hidden><textarea id="bkTxt" aria-label="設定內容" placeholder="在這裡貼上複製的設定"></textarea><div class="bkrow"><button class="btn solid" type="button" id="bkGo">套用</button><button class="btn" type="button" id="bkNo">取消</button></div></div>
+  </div>
   <p class="dfoot">新聞來源：鉅亨網、Google／Bing 新聞；指數：Yahoo Finance。僅供個人研究，不構成投資建議。</p>
 </nav>
 <header class="top">
@@ -1886,14 +1892,48 @@ $('alRows').addEventListener('click',e=>{const A=loadL(ALK);
 $('alNotify').addEventListener('click',async()=>{try{await Notification.requestPermission()}catch(e){}renderAlerts()});
 $('toastX').addEventListener('click',()=>{$('toast').hidden=true});
 $('pfRefresh').addEventListener('click',async()=>{if(quoteEndpoint(['2330'])){try{await fetchQuotes(pfCodes());qLast=new Date();checkAlerts()}catch(e){}}renderPf()});
-$('pfExport').addEventListener('click',()=>{const t=JSON.stringify({v:1,portfolio:loadL(PFK),alerts:loadL(ALK)});
-  navigator.clipboard?.writeText(t).then(()=>toast('備份已複製，可以貼到記事本保存'),()=>{$('pfImportBox').hidden=false;$('pfImportTxt').value=t;toast('無法自動複製，請手動選取下方文字')})});
+/* ---------- 備份與搬移（全部設定） ---------- */
+const CODE_OK=c=>typeof c==='string'&&/^[0-9A-Z]{4,6}$/.test(c);
+const str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
+function exportAll(){return JSON.stringify({v:2,app:'tw-invest',at:new Date().toISOString(),watch:ov(),portfolio:loadL(PFK),alerts:loadL(ALK),concepts:cpov(),newsKw:kwList(),theme:store.get('theme')||'auto'})}
+function importAll(text){
+  const o=JSON.parse(String(text).trim());if(!o||typeof o!=='object')throw new Error('bad');
+  const done=[];
+  if(o.watch&&typeof o.watch==='object'){
+    const add=[...new Set((o.watch.add||[]).filter(CODE_OK))].slice(0,500),remove=[...new Set((o.watch.remove||[]).filter(CODE_OK))].slice(0,500);
+    saveOv({...ov(),add,remove});done.push(`自選股 ${add.length} 檔`)}
+  if(Array.isArray(o.portfolio)){
+    const P=o.portfolio.filter(x=>x&&CODE_OK(x.code)&&numIn(x.shares)&&numIn(x.cost)).slice(0,500).map(x=>({id:uid(),code:x.code,shares:Math.round(numIn(x.shares)),cost:numIn(x.cost),date:/^\d{4}-\d{2}-\d{2}$/.test(x.date||'')?x.date:''}));
+    saveL(PFK,P);done.push(`持股 ${P.length} 筆`)}
+  if(Array.isArray(o.alerts)){
+    const A=o.alerts.filter(a=>a&&CODE_OK(a.code)&&numIn(a.price)).slice(0,500).map(a=>({id:uid(),code:a.code,op:a.op==='<='?'<=':'>=',price:numIn(a.price),on:true,hitAt:null}));
+    saveL(ALK,A);done.push(`提醒 ${A.length} 個`)}
+  if(o.concepts&&typeof o.concepts==='object'){
+    const sk=s=>s&&CODE_OK(s.code)?{code:s.code,name:str(s.name,30)||s.code,role:str(s.role,30)}:null;
+    const sl=l=>Array.isArray(l)?l.map(sk).filter(Boolean).slice(0,200):[];
+    const okId=id=>typeof id==='string'&&/^[\w-]{1,60}$/.test(id);
+    const map=(m,f)=>{const r={};if(m&&typeof m==='object')for(const [k,v] of Object.entries(m))if(okId(k))r[k]=f(v);return r};
+    const C=o.concepts,custom=(Array.isArray(C.custom)?C.custom:[]).filter(c=>c&&okId(c.id)&&str(c.name,20)).slice(0,100)
+      .map(c=>({id:c.id,name:str(c.name,20),desc:str(c.desc,100),keywords:(Array.isArray(c.keywords)?c.keywords:[]).map(k=>str(k,30)).filter(Boolean).slice(0,10),stocks:sl(c.stocks)}));
+    saveCp({custom,add:map(C.add,sl),rm:map(C.rm,l=>Array.isArray(l)?l.filter(CODE_OK).slice(0,200):[]),hidden:(Array.isArray(C.hidden)?C.hidden:[]).filter(okId).slice(0,200)});
+    if(custom.length)done.push(`自訂概念 ${custom.length} 個`)}
+  if(Array.isArray(o.newsKw))store.set('tw_cokw',JSON.stringify(o.newsKw.map(k=>str(k,30)).filter(Boolean).slice(0,30)));
+  if(['light','dark','auto'].includes(o.theme)){store.set('theme',o.theme);applyTheme(o.theme)}
+  if(!done.length)throw new Error('empty');
+  return done;
+}
+function copyText(t,box,ta,msg){navigator.clipboard?.writeText(t).then(()=>toast(msg),()=>{box.hidden=false;ta.value=t;ta.select();toast('無法自動複製，請手動全選下方文字複製')})}
+function afterImport(done){useData(RAW,$('srcTag').textContent);renderPf();if(VIEW==='concepts')renderConcepts();toast('已套用：'+done.join('、'))}
+$('bkCopy').addEventListener('click',()=>copyText(exportAll(),$('bkBox'),$('bkTxt'),'設定已複製。到主畫面 App 打開選單，按「貼上設定」'));
+$('bkPaste').addEventListener('click',async()=>{$('bkBox').hidden=false;$('bkTxt').value='';
+  try{const t=await navigator.clipboard.readText();if(t&&t.includes('"v"'))$('bkTxt').value=t}catch(e){}
+  if(!$('bkTxt').value)$('bkTxt').focus()});
+$('bkNo').addEventListener('click',()=>{$('bkBox').hidden=true});
+$('bkGo').addEventListener('click',()=>{try{const d=importAll($('bkTxt').value);$('bkBox').hidden=true;$('bkTxt').value='';afterImport(d)}catch(e){toast('設定內容格式不正確，請重新複製一次')}});
+$('pfExport').addEventListener('click',()=>copyText(exportAll(),$('pfImportBox'),$('pfImportTxt'),'備份已複製（含自選股與全部設定），可以貼到記事本保存'));
 $('pfImportBtn').addEventListener('click',()=>{$('pfImportBox').hidden=false;$('pfImportTxt').value='';$('pfImportTxt').focus()});
 $('pfImportNo').addEventListener('click',()=>{$('pfImportBox').hidden=true});
-$('pfImportGo').addEventListener('click',()=>{try{const o=JSON.parse($('pfImportTxt').value);
-    const okP=(o.portfolio||[]).filter(x=>/^[0-9A-Z]{4,6}$/.test(x.code)&&numIn(x.shares)&&numIn(x.cost)).map(x=>({id:uid(),code:x.code,shares:Math.round(numIn(x.shares)),cost:numIn(x.cost),date:/^\d{4}-\d{2}-\d{2}$/.test(x.date||'')?x.date:''}));
-    const okA=(o.alerts||[]).filter(a=>/^[0-9A-Z]{4,6}$/.test(a.code)&&numIn(a.price)).map(a=>({id:uid(),code:a.code,op:a.op==='<='?'<=':'>=',price:numIn(a.price),on:true,hitAt:null}));
-    saveL(PFK,okP);saveL(ALK,okA);$('pfImportBox').hidden=true;renderPf();toast(`已還原 ${okP.length} 筆持股、${okA.length} 個提醒`)}catch(e){toast('備份內容格式不正確')}});
+$('pfImportGo').addEventListener('click',()=>{try{const d=importAll($('pfImportTxt').value);$('pfImportBox').hidden=true;afterImport(d)}catch(e){toast('備份內容格式不正確')}});
 
 /* ---------- 營收圖 ---------- */
 const svg=$('revChart');
