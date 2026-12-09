@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'none'; img-src 'self' data:; connect-src 'self' https://*.workers.dev; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <title>台股觀察站</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -14,21 +14,19 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#0b5d63">
 <script>try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400&family=Inter:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: 冷靜、像央行公報的研究台，數字先行，不喧嘩
    IDEA: 一份每天早上攤開的個股研究簡報：左邊自選清單，右邊是選中公司的單頁報告
    PICTURE: 12 個月營收長條圖＋年增率線，佔第一屏主要位置
-   COLOUR and TYPE: 白底、墨色 #14161a、深青 #0b5d63；台股慣例紅漲綠跌；Libre Caslon 數字＋Inter/Noto Sans TC
+   COLOUR and TYPE: 白底、墨色 #14161a、深青 #0b5d63；台股慣例紅漲綠跌；系統字型（不從 Google Fonts 載入，避免洩漏 IP）/Noto Sans TC
    LAYOUT: 頂部標題列，左欄自選清單，右側報告：價格與估值→營收圖→觀察重點→新聞與重大訊息 */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e6ecec);--mut:light-dark(#5d646b,#93a1a3);--rule:light-dark(#dfe3e6,#24343a);--teal:light-dark(#0b5d63,#5fc2c9);--soft:light-dark(#eef5f5,#13222a);--up:light-dark(#c62828,#ff6b6b);--dn:light-dark(#1b7f3b,#4cc77a);--card:light-dark(#f7f9fa,#111c20)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 .dtheme{margin:14px 6px 4px;padding-top:14px;border-top:1px solid var(--rule)}.dtheme>span{display:block;font-size:13px;color:var(--mut);margin-bottom:8px}.bkrow{display:flex;gap:8px;margin-top:4px}.bkrow .btn{flex:1;white-space:nowrap}.bknote{font-size:12px;color:var(--mut);line-height:1.6;margin:8px 0 0}#bkTxt{width:100%;min-height:90px;margin-top:8px;border:1px solid var(--rule);border-radius:8px;padding:8px;font:12px ui-monospace,Consolas,monospace;background:var(--bg);color:var(--ink);box-sizing:border-box}
 .tseg{display:flex;border:1px solid var(--rule);border-radius:10px;padding:3px;gap:3px;background:var(--card)}.tseg button{flex:1;border:0;background:none;color:var(--ink);font:inherit;font-size:14px;padding:8px 4px;border-radius:7px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px}.tseg button[aria-pressed=true]{background:var(--bg);color:var(--teal);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.15)}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
-.num{font-family:"Libre Caslon Text",Georgia,serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+.num{font-family:Georgia,"PingFang TC","Noto Sans TC",serif;font-variant-numeric:tabular-nums;white-space:nowrap}
 .up{color:var(--up)}.dn{color:var(--dn)}.mut{color:var(--mut)}
 button,input{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--teal);outline-offset:2px}
@@ -41,7 +39,7 @@ button,input{font:inherit;color:inherit}
 
 <style>
 .top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;justify-content:space-between;padding:22px max(4vw,16px) 16px;border-bottom:1px solid var(--rule)}
-.top h1{margin:0;font:400 clamp(26px,3.4vw,36px)/1.1 "Libre Caslon Text","Noto Sans TC",serif}
+.top h1{margin:0;font:400 clamp(26px,3.4vw,36px)/1.1 Georgia,"PingFang TC","Noto Sans TC",serif}
 .top p{margin:4px 0 0;font-size:14px;color:var(--mut)}
 .load{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .btn{min-height:44px;padding:0 16px;border:1px solid var(--teal);background:transparent;color:var(--teal);border-radius:6px;cursor:pointer;font-weight:500}
@@ -58,7 +56,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .drawer{position:fixed;top:0;bottom:0;left:0;width:min(300px,86vw);background:var(--bg);border-right:1px solid var(--rule);z-index:50;transform:translateX(-102%);transition:transform .22s ease;display:flex;flex-direction:column;padding:16px 12px calc(16px + env(safe-area-inset-bottom));overflow-y:auto}
 .drawer.open{transform:none;box-shadow:8px 0 30px rgba(0,0,0,.15)}
 .dhead{display:flex;justify-content:space-between;align-items:center;padding:4px 6px 14px;border-bottom:1px solid var(--rule);margin-bottom:10px}
-.dhead b{font:400 22px/1.1 "Libre Caslon Text","Noto Sans TC",serif}
+.dhead b{font:400 22px/1.1 Georgia,"PingFang TC","Noto Sans TC",serif}
 .dx{width:40px;height:40px;border:0;background:transparent;font-size:24px;color:var(--mut);cursor:pointer;border-radius:50%}
 .dx:hover{background:var(--card)}
 .ditem{display:grid;grid-template-columns:28px 1fr;gap:2px 10px;align-items:center;padding:12px 10px;border-radius:8px;color:var(--ink);text-decoration:none;min-height:56px}
@@ -148,7 +146,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 <style>
 .rep{padding:20px max(3vw,16px) 40px}
 .head{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:end;justify-content:space-between}
-.head h2{margin:0;font:600 clamp(24px,3vw,32px)/1.15 "Noto Sans TC",Inter,sans-serif}
+.head h2{margin:0;font:600 clamp(24px,3vw,32px)/1.15 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
 .head .sub{font-size:14px;color:var(--mut)}
 .px{font-size:clamp(34px,5vw,48px);line-height:1}
 .pxchg{font-size:17px;margin-left:8px}
@@ -188,7 +186,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 <style>
 .futstrip{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;width:100%;margin:0 0 14px;padding:9px 14px;border:1px solid var(--rule);border-radius:8px;background:var(--card);cursor:pointer;text-align:left;font-size:14px;min-height:44px}
 .futstrip[hidden]{display:none}
-.futstrip .num{font:600 15px Inter,"Noto Sans TC",sans-serif}
+.futstrip .num{font:600 15px -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
 .futstrip .go{margin-left:auto;color:var(--teal)}
 </style>
 <div class="wtop">
@@ -206,10 +204,10 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .card:hover{border-color:var(--teal)}.card:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 .card .hd{display:flex;align-items:center;gap:6px;min-width:0}
 .card .nm{flex:1;min-width:0;font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.card .cd{color:var(--mut);font-size:13px;font-family:Inter,sans-serif}
+.card .cd{color:var(--mut);font-size:13px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
 .card .sp{flex:1;min-height:0;width:100%;margin:6px 0 4px;display:block}
-.card .px{font:700 clamp(20px,6vw,28px)/1.1 Inter,"Noto Sans TC",sans-serif;text-align:center;white-space:nowrap}
-.card .ch{font:600 13px Inter,"Noto Sans TC",sans-serif;text-align:center;white-space:nowrap;margin-top:2px}
+.card .px{font:700 clamp(20px,6vw,28px)/1.1 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;text-align:center;white-space:nowrap}
+.card .ch{font:600 13px -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;text-align:center;white-space:nowrap;margin-top:2px}
 .card .st{position:absolute;top:8px;right:8px;font-size:11px;color:var(--mut)}
 .card .rm{display:none;position:absolute;top:-8px;right:-8px;width:30px;height:30px;border-radius:50%;border:1px solid var(--rule);background:var(--bg);color:var(--up);font-size:18px;cursor:pointer;z-index:2}
 .cards.edit .rm{display:block}.cards.edit .card{animation:wob .3s ease-in-out infinite alternate;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:grab}
@@ -223,7 +221,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .sugg[hidden]{display:none}
 .sugg li{display:flex;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:8px;cursor:pointer;font-size:15px;min-height:44px;align-items:center}
 .sugg li[aria-selected=true],.sugg li:hover{background:var(--soft)}
-.sugg li small{color:var(--mut);font-family:Inter,sans-serif}
+.sugg li small{color:var(--mut);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
 .cpform,.coadd{position:relative}
 </style>
 <section class="wgsec" id="wGrid" aria-label="自選股">
@@ -251,7 +249,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .seg .chip{min-height:36px;padding:0 12px}
 .cinfo{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:14px;min-height:22px;margin-bottom:2px}
 .cinfo>span{white-space:nowrap}.cinfo b{font-weight:500;color:var(--mut);margin-right:4px}
-.cinfo .num{font-family:Inter,"Noto Sans TC",sans-serif;font-weight:600}
+.cinfo .num{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;font-weight:600}
 .cfig{position:relative;height:380px;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 .cfig>svg{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;outline:none}
 .cmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:14px;text-align:center;padding:20px;background:var(--bg)}
@@ -293,7 +291,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .csum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:8px;overflow:hidden;margin:8px 0}
 .csum>div{background:var(--bg);padding:8px 10px}
 .csum b{display:block;font-size:12px;font-weight:500;color:var(--mut)}
-.csum .num{font:600 17px/1.3 Inter,"Noto Sans TC",sans-serif}
+.csum .num{font:600 17px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
 .csum small{display:block;font-size:12px;color:var(--mut);white-space:nowrap}
 .chfig{position:relative;height:200px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .chfig>svg{position:absolute;inset:0;width:100%;height:100%;outline:none;cursor:crosshair}
@@ -422,7 +420,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .view{max-width:1320px;margin:0 auto;padding:20px max(3vw,16px) 40px}
 .view[hidden]{display:none}
 .vhead{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:14px}
-.vhead h2{margin:0;font:600 clamp(22px,2.6vw,28px)/1.2 "Noto Sans TC",Inter,sans-serif}
+.vhead h2{margin:0;font:600 clamp(22px,2.6vw,28px)/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
 .vhead .mut{font-size:14px}
 .idx{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-bottom:28px}
 .ic{border:1px solid var(--rule);border-radius:8px;padding:10px 12px 8px;background:var(--bg)}
@@ -448,7 +446,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .fbadge{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:10px;margin-left:6px;background:var(--soft);color:var(--teal);vertical-align:2px}
 .fbadge.night{background:#26324f;color:#e8ecf7}.fbadge.closed{background:var(--card);color:var(--mut)}
 .fut .p{font-size:clamp(28px,4vw,36px);line-height:1.15}
-.fut .chg{font:600 17px Inter,"Noto Sans TC",sans-serif;margin-left:8px}
+.fut .chg{font:600 17px -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;margin-left:8px}
 .fstats{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:14px;margin:6px 0 4px}
 .fstats b{font-weight:500;color:var(--mut);margin-right:4px}
 .ffig{position:relative;height:170px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
@@ -493,10 +491,10 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .cpc:hover{border-color:var(--teal)}
 .cpc .t{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .cpc .n{font-size:17px;font-weight:700}
-.cpc .a{font:600 18px Inter,"Noto Sans TC",sans-serif;white-space:nowrap}
+.cpc .a{font:600 18px -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;white-space:nowrap}
 .cpc .s{font-size:13px;color:var(--mut);margin:2px 0 6px}
 .cpc p{margin:0;font-size:14px;color:var(--mut);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.cphead h2{margin:12px 0 6px;font:600 clamp(22px,2.6vw,28px)/1.2 "Noto Sans TC",Inter,sans-serif}
+.cphead h2{margin:12px 0 6px;font:600 clamp(22px,2.6vw,28px)/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
 .cphead p{margin:0 0 10px;max-width:70ch}
 .cpstat{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;margin-bottom:10px}
 .cpstat b{font-weight:500;color:var(--mut);margin-right:4px}
@@ -506,7 +504,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .cprows .nm small{display:block;font-weight:400;color:var(--mut);font-size:13px}
 .cprows .nm:hover{color:var(--teal)}
 .cprows .rl{font-size:14px;color:var(--mut)}
-.cprows .pr,.cprows .cg{text-align:right;font:500 15px Inter,"Noto Sans TC",sans-serif;white-space:nowrap}
+.cprows .pr,.cprows .cg{text-align:right;font:500 15px -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;white-space:nowrap}
 .cprows .ad{min-height:36px;border:1px solid var(--teal);background:transparent;color:var(--teal);border-radius:18px;cursor:pointer;font-size:13px}
 .cprows .ad[disabled]{border-color:var(--rule);color:var(--mut);cursor:default}
 .cprows .rmx{width:32px;height:32px;border:0;border-radius:50%;background:transparent;color:var(--mut);font-size:18px;cursor:pointer}
@@ -570,12 +568,12 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 <style>
 .pfsum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:8px;overflow:hidden;margin-bottom:14px}
 .pfsum>div{background:var(--bg);padding:10px 12px}.pfsum b{display:block;font-size:12px;font-weight:500;color:var(--mut)}
-.pfsum .num{font:600 20px/1.3 Inter,"Noto Sans TC",sans-serif}.pfsum small{display:block;font-size:12px;color:var(--mut)}
+.pfsum .num{font:600 20px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}.pfsum small{display:block;font-size:12px;color:var(--mut)}
 @media(max-width:600px){.pfsum{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .pfrows{list-style:none;margin:0 0 10px;padding:0;border-top:1px solid var(--rule)}
 .pfrows li{display:grid;grid-template-columns:minmax(0,1.3fr) repeat(4,minmax(0,1fr)) 36px;gap:2px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--rule);font-size:14px}
 .pfrows .h{font-size:12px;color:var(--mut);padding:6px 0}
-.pfrows .r{text-align:right;font-family:Inter,"Noto Sans TC",sans-serif;white-space:nowrap}
+.pfrows .r{text-align:right;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;white-space:nowrap}
 .pfrows .nm b{display:block;font-size:15px}.pfrows .nm small{color:var(--mut)}
 .pfrows .sub{display:block;font-size:12px;color:var(--mut)}
 @media(max-width:700px){.pfrows li{grid-template-columns:minmax(0,1fr) auto 32px;grid-template-areas:"nm pl x" "a b x" "c d x"}
@@ -832,7 +830,7 @@ async function removeCode(code){
 function renderNoData(s){
   const box=$('nodata');
   if(!s&&CLOUD&&!RAW.generated_at){box.className='nodata on';box.innerHTML=`<b>還沒有資料</b><p>雲端還沒跑過第一次更新。到 GitHub 的 Actions 頁面按「Run workflow」，約 2 分鐘後回來按「重新整理」。</p>
-    ${GH?`<div class="cmd"><a class="btn solid" href="${esc(GH.actions)}" target="_blank" rel="noopener">開啟 Actions</a></div>`:''}`;return}
+    ${GH?`<div class="cmd"><a class="btn solid" href="${esc(GH.actions)}" target="_blank" rel="noopener noreferrer">開啟 Actions</a></div>`:''}`;return}
   if(!s){box.className='nodata on';box.innerHTML='<b>清單是空的</b><p>在左邊輸入股票代碼開始追蹤。</p>';return}
   if((s.prices&&s.prices.length)){box.className='nodata';box.innerHTML='';return}
   box.className='nodata on';
@@ -975,7 +973,7 @@ function renderNews(){
   const all=s?.news||[];const list=all.filter(x=>(filt==='all'||x.sentiment===filt)&&(!q||(x.title+x.source).toLowerCase().includes(q)));
   $('newsCount').textContent=`${list.length} / ${all.length} 則`;
   $('news').innerHTML=list.length?list.map(x=>{const ok=/^https?:\/\//.test(x.link||'');return `<li><span class="dot ${esc(x.sentiment)}"></span>
-    ${ok?`<a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.title)}</a>`:`<span>${esc(x.title)}</span>`}
+    ${ok?`<a href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">${esc(x.title)}</a>`:`<span>${esc(x.title)}</span>`}
     <span class="m">${esc(x.source)}　${esc((x.published||'').replace('T',' ').slice(0,16))}</span></li>`}).join(''):'<li class="empty">沒有符合的新聞</li>';
 }
 
@@ -1275,7 +1273,7 @@ function ago(s){if(!s)return'';const d=new Date(s);if(isNaN(d))return'';const m=
   return m<1?'剛剛':m<60?Math.round(m)+' 分鐘前':m<1440?Math.round(m/60)+' 小時前':(d.getMonth()+1)+'/'+d.getDate()}
 function feedHTML(list){
   return list.length?list.map(x=>{const ok=/^https?:\/\//.test(x.link||'');return `<li><span class="dot ${esc(x.sentiment)}"></span>
-    ${ok?`<a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.title)}</a>`:`<span>${esc(x.title)}</span>`}
+    ${ok?`<a href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">${esc(x.title)}</a>`:`<span>${esc(x.title)}</span>`}
     <span class="m">${x.tag?`<span class="tg">${esc(x.tag)}</span>`:''}${esc(x.source||'')}${x.source?'　':''}${esc(ago(x.published))}</span></li>`}).join('')
     :'<li class="empty">目前沒有新聞</li>';
 }
@@ -1599,8 +1597,8 @@ let glT=null,glTok=0;const DEFS={};
 async function webDefine(){
   const q=$('glQ').value.trim(),box=$('glWeb'),tok=++glTok;
   if(q.length<2){box.hidden=true;return}
-  const links=`<div class="links"><a href="https://www.google.com/search?q=${encodeURIComponent(q+' 股票 意思')}" target="_blank" rel="noopener">Google 搜尋「${esc(q)}」</a>
-    <a href="https://zh.wikipedia.org/w/index.php?search=${encodeURIComponent(q)}&variant=zh-tw" target="_blank" rel="noopener">維基百科搜尋</a></div>`;
+  const links=`<div class="links"><a href="https://www.google.com/search?q=${encodeURIComponent(q+' 股票 意思')}" target="_blank" rel="noopener noreferrer">Google 搜尋「${esc(q)}」</a>
+    <a href="https://zh.wikipedia.org/w/index.php?search=${encodeURIComponent(q)}&variant=zh-tw" target="_blank" rel="noopener noreferrer">維基百科搜尋</a></div>`;
   const src=apiSrc('define?q='+encodeURIComponent(q));
   box.hidden=false;
   if(!src){box.innerHTML=`<h3>網路上的解釋</h3><p class="src">${!CLOUD&&!LIVE?'這裡是預覽版，無法連網查詢；':'設定即時報價 Worker 後可以直接在這裡顯示網路解釋；'}可以先用下方連結搜尋。</p>`+links;return}
@@ -1608,7 +1606,7 @@ async function webDefine(){
   try{
     const d=DEFS[q]||await fetch(src).then(r=>r.json());DEFS[q]=d;if(tok!==glTok)return;
     const wk=d.wiki?`<div class="wk"><h4>${esc(d.wiki.title)}</h4><p>${esc(d.wiki.extract)}</p>
-      <div class="src">來源：維基百科（CC BY-SA）${/^https?:/.test(d.wiki.url)?`　<a href="${esc(d.wiki.url)}" target="_blank" rel="noopener">閱讀全文</a>`:''}${d.wiki.title.replace(/\s/g,'').toLowerCase()!==q.replace(/\s/g,'').toLowerCase()?'　・顯示最接近的條目':''}</div></div>`
+      <div class="src">來源：維基百科（CC BY-SA）${/^https?:/.test(d.wiki.url)?`　<a href="${esc(d.wiki.url)}" target="_blank" rel="noopener noreferrer">閱讀全文</a>`:''}${d.wiki.title.replace(/\s/g,'').toLowerCase()!==q.replace(/\s/g,'').toLowerCase()?'　・顯示最接近的條目':''}</div></div>`
       :`<p class="src">維基百科沒有找到「${esc(q)}」的條目${d.error?'（'+esc(d.error)+'）':''}。</p>`;
     box.innerHTML=`<h3>網路上的解釋</h3>${wk}<h3 style="margin-top:14px">相關新聞</h3><ul class="feed" id="glNews"><li class="empty">載入中…</li></ul>`+links;
     getNews(q).then(n=>{if(tok===glTok)$('glNews').innerHTML=feedHTML(n.slice(0,4))}).catch(()=>{if(tok===glTok)$('glNews').innerHTML='<li class="empty">目前讀不到相關新聞</li>'});
