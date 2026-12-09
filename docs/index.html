@@ -156,6 +156,19 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .kpi small{display:block;font-size:13px;color:var(--mut)}
 @media(max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .sec{margin-top:26px}
+.prbiz{line-height:1.75;margin:0 0 12px}.prgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 16px;font-size:14px;margin:0 0 14px}
+.prgrid div{display:flex;gap:8px;min-width:0}.prgrid dt{color:var(--mut);flex:none}.prgrid dd{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mix{margin:0 0 14px}.mix h4,.prsub{font-size:14px;color:var(--mut);font-weight:600;margin:0 0 8px}.mixr{display:grid;grid-template-columns:minmax(80px,38%) 1fr 54px;align-items:center;gap:8px;font-size:14px;margin:5px 0}
+.mixr .bar{height:10px;border-radius:5px;background:var(--rule);overflow:hidden}.mixr .bar i{display:block;height:100%;background:var(--teal);border-radius:5px}.mixr span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mixr b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.prwiki{font-size:14px;line-height:1.75;margin:0 0 14px;padding:10px 12px;border-left:3px solid var(--rule);background:var(--card);border-radius:0 8px 8px 0}
+.prcp{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}.prcp button{border:1px solid var(--rule);background:var(--bg);color:var(--ink);border-radius:999px;padding:4px 10px;font:inherit;font-size:13px;cursor:pointer}.prcp button small{color:var(--mut);margin-left:4px}
+.pfnote label{display:block;font-size:14px;color:var(--mut);font-weight:600;margin-bottom:6px}.pfnote textarea{width:100%;min-height:70px;box-sizing:border-box;border:1px solid var(--rule);border-radius:8px;padding:8px 10px;font:inherit;font-size:16px;background:var(--bg);color:var(--ink);resize:vertical}
+.small{font-size:12px;line-height:1.6}
+#custAuto{margin:0 0 14px}.custhd{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:8px}.custhd .prsub{margin:4px 0 0}.prsub small{font-weight:400;font-size:12px}.custl{border:1px solid var(--rule);border-radius:10px;overflow:hidden}
+.custr{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px;padding:6px 8px 6px 10px;border-top:1px solid var(--rule)}.custr:first-child{border-top:0}
+.custn{display:flex;align-items:baseline;gap:8px;border:0;background:none;color:var(--ink);font:inherit;text-align:left;padding:4px 0;cursor:pointer;min-width:0}.custn b{font-weight:600}.custn span{font-size:12px}.custn .sig{color:var(--teal);font-weight:600}
+.btn.sm{padding:4px 10px;font-size:13px;min-height:0}.custnews{grid-column:1/-1;margin:2px 0 6px;padding-left:18px;font-size:13px;line-height:1.7}
+.mkt{border:1px solid var(--rule);border-radius:999px;padding:3px 10px;font-size:13px}.mkt small{color:var(--mut);margin-left:4px}
 .sec h3{margin:0 0 10px;font-size:18px;font-weight:600}
 .sec h3 span{font-weight:400;font-size:14px;color:var(--mut);margin-left:8px}
 .legend{display:flex;gap:16px;font-size:13px;color:var(--mut);margin-bottom:6px;flex-wrap:wrap}
@@ -283,6 +296,16 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .chfig>svg{position:absolute;inset:0;width:100%;height:100%;outline:none;cursor:crosshair}
 @media(max-width:600px){.csum{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
+  <section class="sec" id="profSec" aria-label="公司簡介">
+    <h3>公司簡介<span id="profNote"></span></h3>
+    <div id="profBody"><div class="empty">載入中…</div></div>
+    <div class="pfnote">
+      <div id="custAuto"></div>
+      <label for="custNote">主要客戶／受眾（我的筆記）</label>
+      <textarea id="custNote" maxlength="1000" placeholder="例如：蘋果、輝達、AMD；終端應用是手機與 AI 伺服器"></textarea>
+      <p class="mut small" id="custHint">可以按上方「＋筆記」把新聞推測的公司加進來，或自己補充（例如年報「營運概況」、法說會提到的客戶與應用市場）。筆記存在這支手機，也會跟著「複製設定」一起搬移。</p>
+    </div>
+  </section>
   <section class="sec" id="chipSec" aria-label="籌碼">
     <h3>籌碼<span id="chipNote"></span></h3>
     <div class="seg" id="chipTabs" role="group" aria-label="籌碼類別">
@@ -913,7 +936,7 @@ function attachSuggest(input,onPick){
 
 function renderStock(){
   const s=DATA.stocks.find(x=>x.code===cur)||DATA.stocks[0];renderNoData(s);
-  if(!s){renderList();['cName','cSub','cPx','cChg','cDate','revNote'].forEach(i=>$(i).textContent='');$('kpis').innerHTML='';svg.innerHTML='';$('notes').innerHTML='';$('news').innerHTML='';$('mat').innerHTML='';$('newsCount').textContent='';updateChart();updateChips();updateFin();updatePE();return}
+  if(!s){renderList();['cName','cSub','cPx','cChg','cDate','revNote'].forEach(i=>$(i).textContent='');$('kpis').innerHTML='';svg.innerHTML='';$('notes').innerHTML='';$('news').innerHTML='';$('mat').innerHTML='';$('newsCount').textContent='';updateChart();updateProfile();updateCustomers();updateChips();updateFin();updatePE();return}
   cur=s.code;store.set('tw_cur',cur);
   const c=s.company||{},p=pxOf(s),v=last(s.valuation)||{},r=last(s.revenue)||{};
   $('cName').textContent=nameFor(s.code)===s.code?s.code:`${nameFor(s.code)}　${s.code}`;
@@ -928,7 +951,7 @@ function renderStock(){
     ['股價淨值比',nf(v.pb),''],['最新月營收年增',r.yoy==null?'—':sgn(r.yoy)+nf(r.yoy,1)+'%',r.ym?r.ym:'']];
   $('kpis').innerHTML=k.map(([a,b,d])=>`<div class="kpi"><b>${esc(a)}</b><span class="num">${esc(b)}</span><small>${esc(d)||'&nbsp;'}</small></div>`).join('');
   loadRev(s);
-  drawRev();renderNotes(s);renderNews();renderMat(s);renderList();updateChart();updateChips();updateFin();updatePE();
+  drawRev();renderNotes(s);renderNews();renderMat(s);renderList();updateChart();updateProfile();updateCustomers();updateChips();updateFin();updatePE();
 }
 
 function renderNotes(s){
@@ -1461,7 +1484,7 @@ function cpov(){try{const o=JSON.parse(store.get(CPK))||{};return{custom:o.custo
 const saveCp=o=>store.set(CPK,JSON.stringify(o));
 function applyCp(c,o){const rm=new Set(o.rm[c.id]||[]),add=(o.add[c.id]||[]).filter(s=>!c.stocks.some(x=>x.code===s.code));
   return{...c,edited:!c.custom&&!!((o.rm[c.id]||[]).length||(o.add[c.id]||[]).length),stocks:[...c.stocks.filter(s=>!rm.has(s.code)),...add]}}
-function cpList(){const o=cpov();return[...o.custom.map(c=>applyCp({...c,custom:true},o)),...(CONCEPTS?.concepts||[]).filter(c=>!o.hidden.includes(c.id)).map(c=>applyCp(c,o))]}
+function cpList(){const o=cpov();return[...o.custom.map(c=>applyCp({...c,custom:true},o)),...((CONCEPTS||CONCEPTS_DEFAULT).concepts||[]).filter(c=>!o.hidden.includes(c.id)).map(c=>applyCp(c,o))]}
 const nameFor=code=>MARKET?.stocks?.[code]?.n||QUOTES[code]?.name||DATA.stocks.find(s=>s.code===code)?.company?.short_name||(CONCEPTS||CONCEPTS_DEFAULT).concepts.flatMap(c=>c.stocks).find(s=>s.code===code)?.name||code;
 async function getConcepts(){
   if(CONCEPTS)return CONCEPTS;
@@ -1736,6 +1759,62 @@ async function fillDays(code,dvs){
     const ix=P.findIndex(p=>p[0]>=x.exDate);if(ix<=0){x.fill='—';return}const pre=P[ix-1][1];
     const k=P.slice(ix).findIndex(p=>p[1]>=pre);x.fill=k<0?'尚未填息':(k===0?'當天填息':`${k+1} 天`)});
 }
+/* ---------- 公司簡介（主要業務、營收比重、維基百科、所屬概念、客戶筆記） ---------- */
+let profTok=0;const NOTE_KEY='tw_notes';
+const loadNotes=()=>{try{const o=JSON.parse(store.get(NOTE_KEY)||'{}');return o&&typeof o==='object'?o:{}}catch(e){return{}}};
+const safeUrl=u=>/^https?:\/\//i.test(u||'')?u:'';
+function sampleProfile(code){return{code,sample:true,profile:{business:'（範例）設計、製造與銷售電子零組件，提供客戶客製化產品與技術服務。',industry:'電子零組件',group:'',chairman:'',founded:'',listed:'',website:''},
+  mix:{year:'2025',items:[{name:'產品 A',pct:52.3},{name:'產品 B',pct:28.1},{name:'其他',pct:19.6}]},wiki:null,errors:[]}}
+async function updateProfile(){
+  const s=DATA.stocks.find(x=>x.code===cur),tok=++profTok;if(!s)return;
+  const notes=loadNotes();$('custNote').value=notes[s.code]||'';$('custNote').dataset.code=s.code;
+  const cps=cpList().filter(c=>c.stocks.some(x=>x.code===s.code)).map(c=>({id:c.id,name:c.name,role:c.stocks.find(x=>x.code===s.code).role||''}));
+  const cpHtml=cps.length?`<div class="prsub">所屬概念與供應鏈角色</div><div class="prcp">${cps.map(c=>`<button type="button" data-cp="${esc(c.id)}">${esc(c.name)}${c.role?`<small>${esc(c.role)}</small>`:''}</button>`).join('')}</div>`:'';
+  if(!APIC['profile?code='+s.code+'&name='+encodeURIComponent(nameFor(s.code))])$('profBody').innerHTML='<div class="empty">載入中…</div>'+cpHtml;
+  let d;try{d=await apiGet('profile?code='+encodeURIComponent(s.code)+'&name='+encodeURIComponent(nameFor(s.code)),7*864e5,()=>sampleProfile(s.code))}catch(e){d={errors:[e.message]}}
+  if(tok!==profTok)return;
+  const P=d.profile||{},M=d.mix,W=d.wiki;let h='';
+  if(P.business)h+=`<p class="prbiz">${esc(P.business)}</p>`;
+  const kv=[['產業',P.industry],['集團',P.group],['董事長',P.chairman],['成立',P.founded],['掛牌',P.listed]].filter(x=>x[1]&&x[1]!=='-');
+  const site=safeUrl(P.website);
+  if(kv.length||site)h+=`<dl class="prgrid">${kv.map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}${site?`<div><dt>網站</dt><dd><a href="${esc(site)}" target="_blank" rel="noopener noreferrer">${esc(site.replace(/^https?:\/\//,''))}</a></dd></div>`:''}</dl>`;
+  if(M&&M.items&&M.items.length){const mx=Math.max(...M.items.map(x=>+x.pct||0),1);
+    h+=`<div class="mix"><h4>主要產品營收比重${M.year?`（${esc(M.year)} 年）`:''}</h4>${M.items.map(x=>`<div class="mixr"><span title="${esc(x.name)}">${esc(x.name)}</span><span class="bar"><i style="width:${Math.max(2,(+x.pct||0)/mx*100).toFixed(1)}%"></i></span><b>${nf(+x.pct||0)}%</b></div>`).join('')}</div>`}
+  if(W&&W.extract){const wu=safeUrl(W.url);h+=`<p class="prwiki">${esc(W.extract.length>320?W.extract.slice(0,320)+'…':W.extract)}${wu?` <a href="${esc(wu)}" target="_blank" rel="noopener noreferrer">維基百科 ›</a>`:''}</p>`}
+  h+=cpHtml;
+  if(!P.business&&!(M&&M.items&&M.items.length)&&!(W&&W.extract))h=`<div class="empty">暫時查不到這家公司的簡介${CLOUD?'（若一直如此，請確認 Worker 已更新到含 /profile 的版本）':''}</div>`+cpHtml;
+  const src=[P.source&&'Yahoo 奇摩股市',M&&M.source&&'MoneyDJ',W&&'維基百科'].filter(Boolean);
+  $('profNote').textContent=d.sample?'範例資料（示意）':src.length?'來源：'+src.join('、'):'';
+  $('profBody').innerHTML=h;
+}
+$('profBody').addEventListener('click',e=>{const b=e.target.closest('[data-cp]');if(!b)return;showView('concepts');cpOpen=b.dataset.cp;$('cpList').hidden=true;$('cpDetail').hidden=false;window.scrollTo(0,0);renderConceptDetail(true)});
+let noteT=0;$('custNote').addEventListener('input',e=>{clearTimeout(noteT);noteT=setTimeout(()=>{const c=e.target.dataset.code;if(!c)return;const n=loadNotes();const v=e.target.value.trim().slice(0,1000);if(v)n[c]=v;else delete n[c];store.set(NOTE_KEY,JSON.stringify(n))},400)});
+/* ---------- 網路新聞推測客戶／應用市場 ---------- */
+let custTok=0;
+function sampleCustomers(code){return{code,sample:true,scanned:12,companies:[{name:'客戶甲',count:4,signal:3,news:[{title:'（範例）拿下客戶甲新訂單',link:'',published:''}]},{name:'客戶乙',count:2,signal:1,news:[]},{name:'同業丙',count:2,signal:0,news:[]}],markets:[{name:'AI 伺服器',count:5},{name:'車用',count:2}]}}
+async function updateCustomers(fresh){
+  const s=DATA.stocks.find(x=>x.code===cur),tok=++custTok;if(!s)return;const nm=nameFor(s.code);
+  if(!nm||nm===s.code||/\s/.test(nm)){$('custAuto').innerHTML='';return}
+  const path='customers?code='+encodeURIComponent(s.code)+'&name='+encodeURIComponent(nm);
+  if(fresh){delete APIC[path];const b=$('custAuto').querySelector('[data-cref]');if(b){b.disabled=true;b.textContent='搜尋中…'}}
+  else $('custAuto').innerHTML='<div class="mut small">從網路新聞找客戶中…</div>';
+  let d;try{d=await apiGet(path+(fresh?'&fresh=1':''),864e5,()=>({...sampleCustomers(s.code),updated:new Date().toISOString()}));if(fresh)APIC[path]=APIC[path+'&fresh=1']}catch(e){d={error:e.message}}
+  if(tok!==custTok)return;
+  const C=(d.companies||[]).slice(0,8),M=(d.markets||[]).slice(0,6);
+  if(!C.length&&!M.length){$('custAuto').innerHTML=`<div class="custhd"><div class="mut small">${d.error?'新聞來源暫時沒有回應':'近期新聞沒有找到明顯的客戶線索'}</div><button type="button" class="btn sm" data-cref>重新搜尋</button></div>`;return}
+  if(fresh)toast(d.refreshed===false?'剛剛已重新搜尋過，顯示最新結果':'已重新搜尋最新新聞');
+  const upd=d.updated?new Date(d.updated):null,updTxt=upd&&!isNaN(upd)?upd.toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}):'';
+  let h=`<div class="custhd"><div class="prsub">網路新聞推測${d.sample?'（範例）':''}<small class="mut">　鉅亨網近期 ${+d.scanned||0} 則相關新聞${updTxt?`・${esc(updTxt)} 更新`:''}</small></div><button type="button" class="btn sm" data-cref>重新搜尋</button></div>`;
+  if(C.length)h+=`<div class="custl">${C.map((c,i)=>`<div class="custr"><button type="button" class="custn" data-ci="${i}" aria-expanded="false"><b>${esc(c.name)}</b><span class="${c.signal?'sig':'mut'}">${c.signal?`訂單／供應相關 ${+c.signal} 則`:`一起提到 ${+c.count} 則`}</span></button><button type="button" class="btn sm" data-addn="${esc(c.name)}" aria-label="把 ${esc(c.name)} 加入筆記">＋筆記</button>
+    <ul class="custnews" hidden>${(c.news||[]).map(n=>{const u=safeUrl(n.link);return`<li>${u?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(n.title)}</a>`:esc(n.title)}${n.published?` <span class="mut">${esc(String(n.published).slice(5,10).replace('-','/'))}</span>`:''}</li>`}).join('')||'<li class="mut">沒有可顯示的標題</li>'}</ul></div>`).join('')}</div>`;
+  if(M.length)h+=`<div class="prsub" style="margin-top:10px">新聞常提到的應用市場</div><div class="prcp">${M.map(m=>`<span class="mkt">${esc(m.name)}<small>${+m.count}</small></span>`).join('')}</div>`;
+  h+='<p class="mut small">依新聞標題中同時出現的公司推測：「訂單／供應相關」代表標題有提到訂單、打入、出貨等字眼，較可能是客戶；「一起提到」也可能是供應商或競爭對手。僅供參考，請點開新聞確認。</p>';
+  $('custAuto').innerHTML=h;
+}
+$('custAuto').addEventListener('click',e=>{
+  if(e.target.closest('[data-cref]')){updateCustomers(true);return}
+  const a=e.target.closest('[data-addn]');if(a){const ta=$('custNote'),v=a.dataset.addn,cur0=ta.value.trim();if(!cur0.split(/[、,，\s]+/).includes(v)){ta.value=cur0?cur0+'、'+v:v;ta.dispatchEvent(new Event('input'))}toast(`已把 ${v} 加入筆記`);return}
+  const b=e.target.closest('[data-ci]');if(b){const ul=b.parentElement.querySelector('.custnews');ul.hidden=!ul.hidden;b.setAttribute('aria-expanded',!ul.hidden)}});
 async function updateFin(){
   const s=DATA.stocks.find(x=>x.code===cur),tok=++finTok;if(!s){finMini.msg('');$('finSum').innerHTML='';return}
   const isDiv=finTab==='div';$('finFig').hidden=isDiv;$('divWrap').hidden=!isDiv;$('finInfo').hidden=isDiv;
@@ -1926,7 +2005,7 @@ $('pfRefresh').addEventListener('click',async()=>{if(quoteEndpoint(['2330'])){tr
 /* ---------- 備份與搬移（全部設定） ---------- */
 const CODE_OK=c=>typeof c==='string'&&/^[0-9A-Z]{4,6}$/.test(c);
 const str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
-function exportAll(){return JSON.stringify({v:2,app:'tw-invest',at:new Date().toISOString(),watch:ov(),portfolio:loadL(PFK),alerts:loadL(ALK),concepts:cpov(),newsKw:kwList(),theme:store.get('theme')||'auto'})}
+function exportAll(){return JSON.stringify({v:2,app:'tw-invest',at:new Date().toISOString(),watch:ov(),notes:loadNotes(),portfolio:loadL(PFK),alerts:loadL(ALK),concepts:cpov(),newsKw:kwList(),theme:store.get('theme')||'auto'})}
 function importAll(text){
   const o=JSON.parse(String(text).trim());if(!o||typeof o!=='object')throw new Error('bad');
   const done=[];
@@ -1948,6 +2027,7 @@ function importAll(text){
       .map(c=>({id:c.id,name:str(c.name,20),desc:str(c.desc,100),keywords:(Array.isArray(c.keywords)?c.keywords:[]).map(k=>str(k,30)).filter(Boolean).slice(0,10),stocks:sl(c.stocks)}));
     saveCp({custom,add:map(C.add,sl),rm:map(C.rm,l=>Array.isArray(l)?l.filter(CODE_OK).slice(0,200):[]),hidden:(Array.isArray(C.hidden)?C.hidden:[]).filter(okId).slice(0,200)});
     if(custom.length)done.push(`自訂概念 ${custom.length} 個`)}
+  if(o.notes&&typeof o.notes==='object'){const n={};for(const [k,v] of Object.entries(o.notes))if(CODE_OK(k)&&typeof v==='string'&&v.trim())n[k]=v.slice(0,1000);store.set(NOTE_KEY,JSON.stringify(n));if(Object.keys(n).length)done.push(`筆記 ${Object.keys(n).length} 則`)}
   if(Array.isArray(o.newsKw))store.set('tw_cokw',JSON.stringify(o.newsKw.map(k=>str(k,30)).filter(Boolean).slice(0,30)));
   if(['light','dark','auto'].includes(o.theme)){store.set('theme',o.theme);applyTheme(o.theme)}
   if(!done.length)throw new Error('empty');
