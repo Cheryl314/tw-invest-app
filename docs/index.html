@@ -1801,7 +1801,7 @@ async function updateCustomers(fresh){
   let d;try{d=await apiGet(path+(fresh?'&fresh=1':''),864e5,()=>({...sampleCustomers(s.code),updated:new Date().toISOString()}));if(fresh)APIC[path]=APIC[path+'&fresh=1']}catch(e){d={error:e.message}}
   if(tok!==custTok)return;
   const C=(d.companies||[]).slice(0,8),M=(d.markets||[]).slice(0,6);
-  if(!C.length&&!M.length){$('custAuto').innerHTML=`<div class="custhd"><div class="mut small">${d.error?'新聞來源暫時沒有回應':'近期新聞沒有找到明顯的客戶線索'}</div><button type="button" class="btn sm" data-cref>重新搜尋</button></div>`;return}
+  if(!C.length&&!M.length){$('custAuto').innerHTML=`<div class="custhd"><div class="mut small">${d.error?(/not found/i.test(d.error)?'Worker 還沒更新到有「新聞推測」的版本，請重新部署 worker.js':'新聞來源暫時沒有回應（'+esc(d.error)+'）'):'近期新聞沒有找到明顯的客戶線索'}</div><button type="button" class="btn sm" data-cref>重新搜尋</button></div>`;return}
   if(fresh)toast(d.refreshed===false?'剛剛已重新搜尋過，顯示最新結果':'已重新搜尋最新新聞');
   const upd=d.updated?new Date(d.updated):null,updTxt=upd&&!isNaN(upd)?upd.toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}):'';
   let h=`<div class="custhd"><div class="prsub">網路新聞推測${d.sample?'（範例）':''}<small class="mut">　鉅亨網近期 ${+d.scanned||0} 則相關新聞${updTxt?`・${esc(updTxt)} 更新`:''}</small></div><button type="button" class="btn sm" data-cref>重新搜尋</button></div>`;
