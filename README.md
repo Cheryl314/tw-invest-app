@@ -119,6 +119,8 @@ Cloudflare 介面的按鈕名稱可能和上面略有不同，找意思相近的
 - **一般**：使用全部來源，包括鉅亨網（新聞、台指期）、Yahoo 奇摩股市與 MoneyDJ 網頁（公司主要業務、營收比重）。
 - **僅開放資料**：只用證交所、櫃買中心的政府開放資料、維基百科與新聞 RSS（Yahoo 奇摩股市 RSS、Google／Bing 新聞 RSS）。不呼叫鉅亨網 API、不擷取 Yahoo 奇摩股市與 MoneyDJ 網頁。台指期、主要業務說明與營收比重會無法顯示，新聞推測的範圍也會變小。股價、K 線仍來自證交所與 Yahoo Finance，籌碼與財報來自 FinMind（以你的 token 使用）。
 
+隱私：網頁只會連到 GitHub Pages 與你的 Worker（`*.workers.dev`），不載入 Google 字型等外部資源；其他資料來源都由 Worker 代抓，看不到你的 IP。點新聞連結時不會送出來源網址（no-referrer）。若改用非 `workers.dev` 網域的 Worker，需同步修改 index.html 開頭 CSP 的 `connect-src`。
+
 本網站僅供個人、非營利使用。新聞只顯示標題與原文連結；各來源內容的著作權屬原網站所有，請勿把這個網站公開推廣或用於營利。
 
 ## 即時報價偶爾失敗時
